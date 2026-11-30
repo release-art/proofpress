@@ -81,9 +81,6 @@ class TestInventory:
         with pytest.raises(inventory.UnreadablePdfError):
             inventory.inspect_pdf(PDFS / "corrupt.pdf")
 
-    async def test_the_async_wrapper_matches(self):
-        assert await inventory.inspect_file(PDFS / "good.pdf") == inventory.inspect_pdf(PDFS / "good.pdf")
-
     def test_to_dict_is_plain_json(self):
         json.dumps(inventory.inspect_pdf(PDFS / "low-contrast.pdf").to_dict())
 

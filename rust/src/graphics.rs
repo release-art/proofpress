@@ -35,7 +35,7 @@ use crate::pipeline::Limits;
 /// A 2-D affine matrix as PDF writes it, `[a b c d e f]` (8.3.4).
 pub(crate) type Matrix = [f64; 6];
 
-const IDENTITY: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+pub(crate) const IDENTITY: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 
 /// What a colour space is used for in a paint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -370,7 +370,7 @@ pub(crate) fn walk(doc: &Document) -> Vec<Event> {
 }
 
 /// `m1` then `m2`: the product `m1 × m2` (8.3.4).
-fn mul(m1: &Matrix, m2: &Matrix) -> Matrix {
+pub(crate) fn mul(m1: &Matrix, m2: &Matrix) -> Matrix {
     let [a1, b1, c1, d1, e1, f1] = *m1;
     let [a2, b2, c2, d2, e2, f2] = *m2;
     [
@@ -387,22 +387,18 @@ fn translation(tx: f64, ty: f64) -> Matrix {
     [1.0, 0.0, 0.0, 1.0, tx, ty]
 }
 
-fn real(object: &Object) -> Option<f64> {
-    match object.value {
-        #[expect(clippy::cast_precision_loss, reason = "operands far below 2^53")]
-        Value::Integer(n) => Some(n as f64),
-        Value::Real(r) => Some(r),
-        _ => None,
-    }
-}
-
 /// An operand as a number; 0 when it is missing or not a number.
 fn number(operand: Option<&Object>) -> f64 {
-    operand.and_then(real).unwrap_or(0.0)
+    operand.and_then(Object::number).unwrap_or(0.0)
+}
+
+/// An operator's six operands as a matrix.
+fn operands_matrix(op: &Op) -> Matrix {
+    matrix(op.operands.iter().map(Object::number))
 }
 
 /// Six numbers as a matrix; the identity when there are not exactly six.
-fn matrix(numbers: impl Iterator<Item = Option<f64>>) -> Matrix {
+pub(crate) fn matrix(numbers: impl Iterator<Item = Option<f64>>) -> Matrix {
     let numbers: Option<Vec<f64>> = numbers.collect();
     numbers.and_then(|n| <Matrix>::try_from(n).ok()).unwrap_or(IDENTITY)
 }
@@ -552,7 +548,7 @@ fn text_state(op: &Op, state: &mut State, cursor: &mut Cursor) -> bool {
             cursor.line = IDENTITY;
         }
         b"Tm" => {
-            cursor.line = matrix(op.operands.iter().map(real));
+            cursor.line = operands_matrix(op);
             cursor.text = cursor.line;
         }
         b"Td" => cursor.move_line(n(0), n(1)),
@@ -1079,7 +1075,7 @@ impl Walker<'_> {
             match op.name.as_slice() {
                 b"q" => self.save(&mut stack, &state),
                 b"Q" => self.restore(&mut stack, &mut state, base),
-                b"cm" => state.ctm = state.ctm.map(|ctm| mul(&matrix(op.operands.iter().map(real)), &ctm)),
+                b"cm" => state.ctm = state.ctm.map(|ctm| mul(&operands_matrix(op), &ctm)),
                 b"Tf" => self.font(op, resources, &mut state),
                 b"w" => state.line_width = number(op.operands.first()),
                 b"f" | b"F" | b"f*" | b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*" => {
@@ -1467,14 +1463,14 @@ impl Walker<'_> {
             state.opm = mode;
         }
         if let Some(width) = gs.get(b"LW").and_then(|w| self.doc.resolve(w)) {
-            state.line_width = real(width).unwrap_or(0.0);
+            state.line_width = width.number().unwrap_or(0.0);
         }
         let doc = self.doc;
         let get = |key: &[u8]| gs.get(key).and_then(|v| doc.resolve(v));
         // A constant alpha that is not a number reads as 0, as the print checks always have.
         if [b"ca".as_slice(), b"CA"]
             .iter()
-            .any(|key| get(key).is_some_and(|a| real(a).unwrap_or(0.0) < 1.0))
+            .any(|key| get(key).is_some_and(|a| a.number().unwrap_or(0.0) < 1.0))
         {
             self.transparency("opacity", state, frames);
         }
@@ -1555,7 +1551,7 @@ impl Walker<'_> {
             Some(b"Form") => {
                 let doc = self.doc;
                 let numbers = dict.get(b"Matrix").and_then(|m| doc.resolve(m)).and_then(Object::array);
-                let form = numbers.map_or(IDENTITY, |n| matrix(n.iter().map(|i| doc.resolve(i).and_then(real))));
+                let form = numbers.map_or(IDENTITY, |n| matrix(n.iter().map(|i| doc.number(i))));
                 let inner = State {
                     ctm: state.ctm.map(|ctm| mul(&form, &ctm)),
                     ..state.clone()

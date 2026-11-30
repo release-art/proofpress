@@ -11,7 +11,6 @@
 
 use super::Settings;
 use super::contents::contents;
-use crate::common::pyfmt::g;
 use crate::content::Item;
 use crate::document::{Document, Object, Value};
 use crate::findings::{Finding, Location, X4_LIMITS_GRAPHICS, X4_LIMITS_LEXICAL};
@@ -33,7 +32,7 @@ fn excesses(object: &Object, in_content: bool, out: &mut Vec<String>) {
     };
     match &object.value {
         Value::Integer(n) if i32::try_from(*n).is_err() => out.push(format!("the integer {n}, outside 32 bits")),
-        Value::Real(r) if r.abs() > LARGEST_REAL => out.push(format!("the real {}, over 3.403e38", g(*r))),
+        Value::Real(r) if r.abs() > LARGEST_REAL => out.push(format!("the real {r:e}, over 3.403e38")),
         Value::Name(n) => name(n, out),
         Value::String(s, _) if in_content && s.len() > LONGEST_CONTENT_STRING => {
             out.push(format!(

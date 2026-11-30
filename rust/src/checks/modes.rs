@@ -13,10 +13,10 @@ use super::{ColourMode, Settings};
 use crate::common::family::{self, Family};
 use crate::common::function;
 use crate::common::icc;
-use crate::common::pyfmt::{repr, repr_float};
+use crate::common::round;
 use crate::document::{Document, Object, Value};
 use crate::findings::{
-    BLEND_SPACE, COLOUR_SPACE, Finding, ICC_PROFILE, Location, RGB_ONLY, SPOT_DEFINITION, SPOT_INK, Severity,
+    BLEND_SPACE, COLOUR_SPACE, Finding, ICC_PROFILE, Location, RGB_ONLY, SPOT_DEFINITION, SPOT_INK,
     X5_N_TRANSPARENCY_GROUP_CS,
 };
 use crate::graphics::{self, Event, Kind, Role};
@@ -151,13 +151,6 @@ pub(super) fn on_page(check: &'static crate::findings::Check, page: u32, message
     Finding::new(check, message).at(vec![Location::Page(page)])
 }
 
-pub(super) fn warning(finding: Finding) -> Finding {
-    Finding {
-        severity: Severity::Warning,
-        ..finding
-    }
-}
-
 /// Transparency blends in a declared space, and in the output intent's family.
 pub(super) fn blend_space(doc: &Document, _: &Settings) -> Vec<Finding> {
     let expected = intent_family(doc);
@@ -179,7 +172,7 @@ pub(super) fn blend_space(doc: &Document, _: &Settings) -> Vec<Finding> {
             let message = format!(
                 "the page uses transparency ({reasons}) but declares no blend colour space: the RIP chooses one"
             );
-            out.push(warning(on_page(BLEND_SPACE, number, message)));
+            out.push(on_page(BLEND_SPACE, number, message).warning());
             continue;
         };
         let resources = dict
@@ -246,7 +239,7 @@ pub(super) fn colour_space(doc: &Document, settings: &Settings) -> Vec<Finding> 
             out.push(if settings.params.strict_cmyk {
                 finding
             } else {
-                warning(finding)
+                finding.warning()
             });
         }
     }
@@ -282,24 +275,26 @@ pub(super) fn rgb_only(doc: &Document, settings: &Settings) -> Vec<Finding> {
         if !spots.is_empty() {
             let names: Vec<&str> = spots.iter().map(String::as_str).collect();
             let message = format!("spot colour(s) {} have no RGB value", names.join(", "));
-            out.push(warning(on_page(RGB_ONLY, number, message)));
+            out.push(on_page(RGB_ONLY, number, message).warning());
         }
     }
     out
 }
 
-/// Every object reachable from the catalog, `/Parent` aside, as the print checks walk it: depth first, a dictionary's
-/// entries in reverse key order, an array's items last to first, an indirect object once, a direct one each time it
-/// is reached.
-fn reachable(doc: &Document) -> Vec<&Object> {
+/// Every object reachable from the catalog, `/Parent` aside, with its number when it is indirect: depth first, a
+/// dictionary's entries in reverse key order, an array's items last to first, an indirect object once, a direct one
+/// each time it is reached.
+pub(crate) fn reachable(doc: &Document) -> Vec<(Option<u32>, &Object)> {
     let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     let root = doc.trailer().get(b"Root");
     let mut stack: Vec<&Object> = root.into_iter().collect();
     while let Some(object) = stack.pop() {
-        if let Value::Reference(num, _) = object.value
-            && !seen.insert(num)
-        {
+        let num = match object.value {
+            Value::Reference(num, _) => Some(num),
+            _ => None,
+        };
+        if num.is_some_and(|n| !seen.insert(n)) {
             continue;
         }
         let Some(resolved) = doc.resolve(object) else { continue };
@@ -313,7 +308,7 @@ fn reachable(doc: &Document) -> Vec<&Object> {
             Value::Array(items) => stack.extend(items.iter()),
             _ => {}
         }
-        out.push(resolved);
+        out.push((num, resolved));
     }
     out
 }
@@ -370,13 +365,8 @@ fn spot(
         },
     };
     let values = function::evaluate(doc, transform, &vec![1.0; names.len()])
-        .map(|v| v.into_iter().map(|x| rounded(x, 4)).collect());
+        .map(|v| v.into_iter().map(|x| round(x, 4)).collect());
     Some(((names, label), values))
-}
-
-/// `round(v, places)` as Python gives it: the nearest decimal, ties to even on the exact binary value.
-fn rounded(v: f64, places: usize) -> f64 {
-    format!("{v:.places$}").parse().unwrap_or(v)
 }
 
 /// A spot ink: its names and its alternate space's label.
@@ -388,7 +378,7 @@ type Look = (Option<String>, Vec<f64>);
 /// A spot ink (same names, same alternate space) defined with different full-tint colours.
 pub(super) fn spot_definition(doc: &Document, _: &Settings) -> Vec<Finding> {
     let mut definitions: Vec<(Inks, Vec<(Look, String)>)> = Vec::new();
-    for object in reachable(doc) {
+    for (_, object) in reachable(doc) {
         let Some([head, names, alternate, transform, ..]) = object.array() else {
             continue;
         };
@@ -403,10 +393,14 @@ pub(super) fn spot_definition(doc: &Document, _: &Settings) -> Vec<Finding> {
         if names.iter().any(|n| n == "All" || n == "None") {
             continue;
         }
-        let look: Look = (label.clone(), alternate.iter().map(|v| rounded(*v, 2)).collect());
+        let look: Look = (label.clone(), alternate.iter().map(|v| round(*v, 2)).collect());
         let shown = format!(
             "[{}]",
-            alternate.iter().map(|v| repr_float(*v)).collect::<Vec<_>>().join(", ")
+            alternate
+                .iter()
+                .map(|v| format!("{v:?}"))
+                .collect::<Vec<_>>()
+                .join(", ")
         );
         let key = (names, label);
         match definitions.iter_mut().find(|(k, _)| *k == key) {
@@ -418,16 +412,7 @@ pub(super) fn spot_definition(doc: &Document, _: &Settings) -> Vec<Finding> {
             None => definitions.push((key, vec![(look, shown)])),
         }
     }
-    let key_repr = |(names, label): &Inks| {
-        let names: Vec<String> = names.iter().map(|n| repr(n)).collect();
-        let comma = if names.len() == 1 { "," } else { "" };
-        format!(
-            "(({}{comma}), {})",
-            names.join(", "),
-            label.as_deref().map_or_else(|| "None".to_owned(), repr)
-        )
-    };
-    definitions.sort_by_cached_key(|(key, _)| key_repr(key));
+    definitions.sort_by(|(a, _), (b, _)| a.cmp(b));
     definitions
         .into_iter()
         .filter(|(_, looks)| looks.len() > 1)
@@ -510,7 +495,7 @@ fn intent_profile(doc: &Document) -> Option<(String, Family, String)> {
 pub(super) fn icc_profile(doc: &Document, settings: &Settings) -> Vec<Finding> {
     let mut out = Vec::new();
     let mut seen: Vec<(String, Family, String)> = Vec::new();
-    for object in reachable(doc) {
+    for (_, object) in reachable(doc) {
         let Some([head, stream, ..]) = object.array() else {
             continue;
         };
@@ -583,8 +568,7 @@ fn consistency(
             return Some(Finding::new(
                 ICC_PROFILE,
                 format!(
-                    "a CMYK ICCBased colour space uses the output intent's own profile {} -- use DeviceCMYK, as PDF/X-4 6.4.3.3 requires",
-                    repr(same)
+                    "a CMYK ICCBased colour space uses the output intent's own profile {same:?} -- use DeviceCMYK, as PDF/X-4 6.4.3.3 requires"
                 ),
             ));
         }
@@ -646,6 +630,7 @@ mod tests {
     use crate::checks::Params;
     use crate::checks::test_doc::paged;
     use crate::findings::Level;
+    use crate::findings::Severity;
 
     /// An ICC profile stream of `space` (four characters), its description `name`, with `/N` given as `n`.
     fn profile(space: [u8; 4], name: &str, n: &str) -> Vec<u8> {
@@ -885,7 +870,7 @@ mod tests {
         .into();
         let cmyk = "/OutputIntents [<< /DestOutputProfile 20 0 R >>]";
         let mut want = fixed.clone();
-        want.insert("a CMYK ICCBased colour space uses the output intent's own profile 'Coated' -- use DeviceCMYK, as PDF/X-4 6.4.3.3 requires".to_owned());
+        want.insert("a CMYK ICCBased colour space uses the output intent's own profile \"Coated\" -- use DeviceCMYK, as PDF/X-4 6.4.3.3 requires".to_owned());
         assert_eq!(messages(cmyk, ColourMode::Cmyk), want);
         let mut want = fixed.clone();
         want.insert("the RGB job mixes 3 RGB profiles: Adobe RGB, Display, sRGB".to_owned());

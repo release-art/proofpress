@@ -12,7 +12,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("pipeline", &[]),
     ("findings", &["pipeline"]),
     ("syntax", &["pipeline", "findings"]),
-    ("filters", &["pipeline", "findings"]),
+    ("filters", &["pipeline", "findings", "syntax"]),
     ("file", &["pipeline", "findings", "syntax", "filters"]),
     // Document structure and the helpers use each other: a page needs rectangles, and rectangles are read from objects.
     (
@@ -45,7 +45,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
         ],
     ),
     // Previews read files with hayro's own parser, never the tiers: a picture judges nothing.
-    ("preview", &[]),
+    ("preview", &["findings"]),
     // The binaries are separate crates: they reach the library as `proof_pdf::`, never by `crate::` paths.
     ("bin", &[]),
     (

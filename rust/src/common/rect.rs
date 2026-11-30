@@ -1,6 +1,6 @@
 //! Rectangles (ISO 32000-2, 7.9.5): four numbers giving two opposite corners, in either order.
 
-use crate::document::{Document, Object, Value};
+use crate::document::{Document, Object};
 
 /// A rectangle with its corners ordered: `x0 <= x1`, `y0 <= y1`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,16 +21,7 @@ impl Rect {
 /// `object` as a rectangle, when it is (or refers to) an array of four numbers.
 pub(crate) fn rect(doc: &Document, object: &Object) -> Option<Rect> {
     let items = doc.resolve(object)?.array()?;
-    let numbers: Vec<f64> = items
-        .iter()
-        .map(|i| match doc.resolve(i)?.value {
-            // An integer in a rectangle is a coordinate, which f64 holds well beyond any page size.
-            #[expect(clippy::cast_precision_loss, reason = "coordinates far below 2^53")]
-            Value::Integer(n) => Some(n as f64),
-            Value::Real(r) => Some(r),
-            _ => None,
-        })
-        .collect::<Option<_>>()?;
+    let numbers: Vec<f64> = items.iter().map(|i| doc.number(i)).collect::<Option<_>>()?;
     let [a, b, c, d] = numbers.as_slice() else { return None };
     Some(Rect {
         x0: a.min(*c),

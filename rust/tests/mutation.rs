@@ -146,7 +146,7 @@ proptest! {
         // A million objects, not ten: the fixture that lists 8,388,608 takes seconds to open in a debug build, which is
         // what the gates run, and the limit's own refusal is worth fuzzing too.
         let limits = Limits { objects: 1_000_000, ..Limits::default() };
-        let report = verify_with(&name, &bytes, LEVELS[level], &limits);
+        let report = verify_with(&name, &bytes, &LEVELS[level].into(), &limits);
         prop_assert!(start.elapsed() < Duration::from_secs(10), "{name}: took {:?}", start.elapsed());
         let internal = report.findings.iter().find(|f| f.check.id == INTERNAL.id);
         prop_assert!(internal.is_none(), "{name}: {internal:?}");

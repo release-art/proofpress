@@ -5,6 +5,9 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
+pub(crate) use crate::checks::{Binding, ColourMode};
+use crate::findings::Level;
+
 /// Verify and proof print PDFs (PDF/X-4, PDF/A and the print checks).
 #[derive(Debug, Parser)]
 #[command(name = "proof-pdf", version)]
@@ -28,47 +31,11 @@ pub(crate) enum Command {
     Verify(Box<Verify>),
 }
 
-/// The job's colour model.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub(crate) enum ColourMode {
-    #[default]
-    Cmyk,
-    Rgb,
-    Gray,
-}
-
-/// The bound edge of page 1.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub(crate) enum Binding {
-    #[default]
-    Left,
-    Right,
-}
-
 /// Whether a PDF/X-5 target that is another version of the document a reference names is accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub(crate) enum TargetVersions {
     Accept,
     Reject,
-}
-
-/// The PDF/X level `--pdfx` holds files to.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub(crate) enum Pdfx {
-    #[default]
-    X4,
-    X4p,
-    X5g,
-    X5pg,
-    X5n,
-    #[value(name = "x1a-2001")]
-    X1a2001,
-    #[value(name = "x3-2002")]
-    X32002,
-    #[value(name = "x1a-2003")]
-    X1a2003,
-    #[value(name = "x3-2003")]
-    X32003,
 }
 
 /// The `verify` command's options.
@@ -118,12 +85,28 @@ pub(crate) struct Verify {
     pub(crate) legacy_text: LegacyText,
 }
 
+impl Verify {
+    /// The first option set for an opt-in layer that is off, as (option, the layer's switch, the layer). The tool
+    /// paths and `--timeout` are left out: a shared config names them once for runs with and without the layers.
+    pub(crate) fn idle(&self, set: impl Fn(&str) -> bool) -> Option<(&'static str, &'static str, &'static str)> {
+        let l = &self.layers;
+        [
+            ("flavour", l.flavour.is_some() && !l.pdfa, "pdfa", "PDF/A"),
+            ("max-tac", l.max_tac.is_some() && !l.tac, "tac", "total ink"),
+            ("warn-tac", l.warn_tac.is_some() && !l.tac, "tac", "total ink"),
+        ]
+        .into_iter()
+        .find(|(option, idle, _, _)| *idle && set(option))
+        .map(|(option, _, switch, layer)| (option, switch, layer))
+    }
+}
+
 /// Which layers run: the PDF/X level, PDF/A and peak ink.
 #[derive(Debug, Default, Args)]
 pub(crate) struct Layers {
     /// PDF/X level to hold the files to.
     #[arg(long, value_enum)]
-    pub(crate) pdfx: Option<Pdfx>,
+    pub(crate) pdfx: Option<Level>,
     /// Skip the PDF/X checks.
     #[arg(long, conflicts_with = "pdfx")]
     pub(crate) no_pdfx: bool,

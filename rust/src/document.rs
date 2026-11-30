@@ -310,6 +310,11 @@ impl Document {
     }
 
     /// `object`, or what it refers to when it is a reference to an object the walk read.
+    /// `object`, or the object it refers to, as a number.
+    pub(crate) fn number(&self, object: &Object) -> Option<f64> {
+        self.resolve(object)?.number()
+    }
+
     pub(crate) fn resolve<'a>(&'a self, object: &'a Object) -> Option<&'a Object> {
         match object.value {
             Value::Reference(num, _) => match self.slots.get(&num) {

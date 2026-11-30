@@ -23,18 +23,16 @@ Each table is a command (``verify``, ``inspect``, ``preview``, ``texlog``) and e
 spelled with dashes or underscores. An option given on the command line always wins. Unknown tables and keys are
 errors, so a typo cannot silently turn a check off. A profile may ``extends`` another, merged over it.
 
-``verify`` is the Rust command's (``rust/src/cli/config.rs``), which reads the same file; this module reads the tables
-of the commands still in Python, and leaves ``[verify]`` to it.
+The file is found and read, its schema checked and its profiles merged by the Rust core (``rust/src/cli/config.rs``),
+the same code ``verify`` reads it with; this module checks the keys of the commands still in Python against their
+options, and leaves ``[verify]`` to the Rust command.
 """
 
+import json
 import pathlib
-import tomllib
 import typing
 
-CONFIG_NAME = "proof-pdf.toml"
-# The config format this proof-pdf reads; ``schema = 1`` may be written, or left out.
-SCHEMA = 1
-_PYPROJECT = "pyproject.toml"
+from . import _core
 
 
 class ConfigError(Exception):
@@ -43,13 +41,8 @@ class ConfigError(Exception):
 
 def find_config(start: pathlib.Path) -> pathlib.Path | None:
     """The nearest ``proof-pdf.toml``, or ``pyproject.toml`` with a ``[tool.proof-pdf]`` table, from *start* upwards."""
-    for directory in (start, *start.parents):
-        if (directory / CONFIG_NAME).is_file():
-            return directory / CONFIG_NAME
-        pyproject = directory / _PYPROJECT
-        if pyproject.is_file() and _tool_table(pyproject) is not None:
-            return pyproject
-    return None
+    found = _core.find_config(str(start))
+    return None if found is None else pathlib.Path(found)
 
 
 def default_map(
@@ -60,61 +53,20 @@ def default_map(
     *commands* are the CLI framework's command objects; only their ``params`` are read (name, kind and type name),
     so this module does not import the framework.
     """
-    table = _tool_table(path) if path.name == _PYPROJECT else _read(path)
-    if table is None:
-        raise ConfigError(f"{path} has no [tool.proof-pdf] table")
-    if (schema := table.pop("schema", SCHEMA)) != SCHEMA:
-        raise ConfigError(f"{path}: schema {schema} is not supported; this proof-pdf reads schema {SCHEMA}")
-    profiles = table.pop("profiles", {})
-    selected = _select(profiles, profile, path)
+    try:
+        tables = json.loads(_core.config_tables(str(path), profile))
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
     result: dict[str, dict[str, typing.Any]] = {}
-    # ``verify`` is the Rust command's, which reads its own table.
-    for name in {*table, *selected} - {"verify"}:
+    # ``verify`` is the Rust command's, which checks its own table.
+    for name, table in tables.items():
+        if name == "verify" or not table:
+            continue
         command = commands.get(name)
         if command is None:
             raise ConfigError(f"{path}: [{name}] is not a command; the commands are {', '.join(sorted(commands))}")
-        merged = {**table.get(name, {}), **selected.get(name, {})}
-        result[name] = _options(merged, command, name, path)
+        result[name] = _options(table, command, name, path)
     return result
-
-
-def _read(path: pathlib.Path) -> dict[str, typing.Any]:
-    try:
-        return tomllib.loads(path.read_text(encoding="utf-8"))
-    except OSError as exc:
-        raise ConfigError(f"cannot read {path}: {exc.strerror or exc}") from exc
-    except tomllib.TOMLDecodeError as exc:
-        raise ConfigError(f"cannot read {path}: {exc}") from exc
-
-
-def _tool_table(pyproject: pathlib.Path) -> dict[str, typing.Any] | None:
-    try:
-        table = _read(pyproject).get("tool", {}).get("proof-pdf")
-    except ConfigError:
-        return None
-    return dict(table) if isinstance(table, dict) else None
-
-
-def _select(profiles: object, name: str | None, path: pathlib.Path) -> dict[str, dict[str, typing.Any]]:
-    """The command tables of profile *name*, merged over those of the profiles it ``extends``, ancestor first."""
-    if name is None:
-        return {}
-    chain: list[dict[str, typing.Any]] = []
-    while name is not None:
-        if not isinstance(profiles, dict) or name not in profiles:
-            known = ", ".join(sorted(profiles)) if isinstance(profiles, dict) and profiles else ""
-            listed = f"profiles: {known}" if known else "it defines none"
-            raise ConfigError(f"{path} has no profile {name!r} ({listed})")
-        if any(profile is profiles[name] for profile in chain):
-            raise ConfigError(f"{path}: profile {name!r} extends itself")
-        chain.append(profiles[name])
-        name = profiles[name].get("extends")
-    merged: dict[str, dict[str, typing.Any]] = {}
-    for profile in reversed(chain):
-        for command, table in profile.items():
-            if command != "extends":
-                merged[command] = {**merged.get(command, {}), **table}
-    return merged
 
 
 def _options(raw: dict[str, typing.Any], command: typing.Any, name: str, path: pathlib.Path) -> dict[str, typing.Any]:

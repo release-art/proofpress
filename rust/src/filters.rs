@@ -9,6 +9,8 @@ use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_zlib_with_limit};
 use miniz_oxide::{DataFormat, MZFlush, MZStatus};
 
+use crate::syntax::{hex_bytes, is_white};
+
 /// A filter, by the name the stream gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Filter {
@@ -120,31 +122,15 @@ fn flate(data: &[u8], budget: usize) -> Result<Vec<u8>, Damage> {
     })
 }
 
-const fn hex_value(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
-    }
-}
-
-const fn is_white(b: u8) -> bool {
-    matches!(b, 0 | 9 | 10 | 12 | 13 | 32)
-}
-
 /// 7.4.2: hex digit pairs up to `>`; white space ignored; an odd last digit is followed by 0.
 fn ascii_hex(data: &[u8]) -> Result<Vec<u8>, Damage> {
     let corrupt = Damage::Corrupt(Filter::AsciiHex);
     let end = data.iter().position(|&b| b == b'>').ok_or(corrupt)?;
-    let mut digits = Vec::new();
-    for &b in data.iter().take(end).filter(|&&b| !is_white(b)) {
-        digits.push(hex_value(b).ok_or(corrupt)?);
+    let digits = data.get(..end).unwrap_or_default();
+    if !digits.iter().all(|&b| is_white(b) || b.is_ascii_hexdigit()) {
+        return Err(corrupt);
     }
-    Ok(digits
-        .chunks(2)
-        .map(|pair| pair.iter().chain([&0]).take(2).fold(0, |acc, d| acc << 4 | d))
-        .collect())
+    Ok(hex_bytes(digits))
 }
 
 /// 7.4.3: groups of five characters `!` to `u` give four bytes, `z` four zeros, up to `~>`.

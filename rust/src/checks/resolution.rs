@@ -9,11 +9,11 @@
 use std::collections::BTreeMap;
 
 use super::Settings;
+use super::modes::on_page;
 use super::page::{media_box, pt_to_mm};
 use super::painted::page_of;
-use crate::common::pyfmt::g;
 use crate::document::Document;
-use crate::findings::{Check, Finding, IMAGE_DPI, IMAGE_DPI_MAX, IMAGE_STRETCH, Location, Severity};
+use crate::findings::{Finding, IMAGE_DPI, IMAGE_DPI_MAX, IMAGE_STRETCH};
 use crate::graphics::{self, Event, Kind};
 
 /// An image placed smaller than this, in points, on either axis is not judged.
@@ -118,10 +118,6 @@ fn worst((first, rest): &(Placement, Vec<Placement>), measure: fn(&Placement) ->
     })
 }
 
-fn on_page(check: &'static Check, page: u32, message: String) -> Finding {
-    Finding::new(check, message).at(vec![Location::Page(page)])
-}
-
 /// Images meet the minimum resolution, or (as a warning) the advisory level.
 pub(super) fn image_dpi(doc: &Document, settings: &Settings) -> Vec<Finding> {
     let params = &settings.params;
@@ -140,10 +136,7 @@ pub(super) fn image_dpi(doc: &Document, settings: &Settings) -> Vec<Finding> {
                 "image {name} is placed at {}, below the {warn:.0} dpi advisory level",
                 soft.describe()
             );
-            out.push(Finding {
-                severity: Severity::Warning,
-                ..on_page(IMAGE_DPI, page, message)
-            });
+            out.push(on_page(IMAGE_DPI, page, message).warning());
         }
     }
     out
@@ -185,7 +178,7 @@ pub(super) fn image_stretch(doc: &Document, settings: &Settings) -> Vec<Finding>
         let message = format!(
             "image {name} is stretched {:.0}%, past the {}% limit: {}",
             stretched.stretch_pct(),
-            g(limit),
+            limit,
             stretched.describe()
         );
         out.push(on_page(IMAGE_STRETCH, page, message));
@@ -199,6 +192,7 @@ mod tests {
     use crate::checks::Params;
     use crate::checks::test_doc::paged;
     use crate::findings::Level;
+    use crate::findings::Severity;
 
     fn found(page: &str, data: &str, params: Params) -> Vec<(Severity, String)> {
         let more = [

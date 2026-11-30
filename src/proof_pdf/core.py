@@ -9,15 +9,14 @@ or the file could not be read, is a failure, not a silent pass.
 import asyncio
 import collections.abc
 import json
-import os
 import pathlib
 import shutil
 
 from ._internal import _core
 from .models import FileReport, Finding, Profile, Severity
 
-# Each file may fan out to veraPDF (a JVM) and Ghostscript, so a handful in flight is plenty.
-DEFAULT_JOBS = min(4, os.cpu_count() or 1)
+# Each file may fan out to veraPDF (a JVM) and Ghostscript, so a handful in flight is plenty; ``verify``'s default.
+DEFAULT_JOBS = 4
 
 
 async def verify_file(
@@ -33,14 +32,34 @@ async def verify_file(
     The core runs in a worker thread with the GIL released, so the event loop stays free throughout. A profile the
     command refuses raises :class:`ValueError`.
     """
-    argv = ["proof-pdf", "--no-config", "verify", str(path), "--json", "--verapdf", verapdf_bin, "--gs", gs_bin]
-    argv += arguments(profile)
+    [report] = await _run([path], profile, [], verapdf_bin=verapdf_bin, gs_bin=gs_bin, timeout=timeout)
+    return report
+
+
+async def _run(
+    paths: list[pathlib.Path],
+    profile: Profile,
+    extra: list[str],
+    *,
+    verapdf_bin: str,
+    gs_bin: str,
+    timeout: float | None,
+) -> list[FileReport]:
+    """``proof-pdf verify`` on *paths* with *profile* and the *extra* options, one report per path, in order."""
+    argv = ["proof-pdf", "--no-config", "verify", *map(str, paths), "--json", "--verapdf", verapdf_bin, "--gs", gs_bin]
+    argv += arguments(profile) + extra
     if timeout is not None:
         argv += ["--timeout", repr(float(timeout))]
     code, out, err = await asyncio.to_thread(_core.run, argv)
     if code == 64:
         raise ValueError(err.strip())
-    record = json.loads(out)[0]
+    return [_report(path, record) for path, record in zip(paths, json.loads(out), strict=True)]
+
+
+def _report(path: pathlib.Path, record: dict) -> FileReport:
+    """One file's JSON record as a :class:`FileReport`."""
+    if record["exempt"] is not None:
+        return FileReport(path=path, exempt=record["exempt"])
     findings = [
         Finding(f["check"], Severity.ERROR if f["severity"] == "error" else Severity.WARN, f["message"], f["page"])
         for f in record.get("findings", [])
@@ -58,7 +77,9 @@ async def verify_file(
 def arguments(profile: Profile) -> list[str]:
     """*profile* as ``proof-pdf verify`` options."""
     number = _number
-    args = ["--flavour", profile.flavour, "--colour-mode", str(profile.colour_mode)]
+    # ``--flavour`` and the ink limits mean something only with PDF/A and total ink on; the core refuses them otherwise.
+    args = ["--flavour", profile.flavour] if profile.pdfa else []
+    args += ["--colour-mode", str(profile.colour_mode)]
     flags = (
         ("--pdfa", profile.pdfa),
         ("--no-pdfx", not profile.pdfx),
@@ -74,7 +95,8 @@ def arguments(profile: Profile) -> list[str]:
         ("--uniform-pages", profile.uniform_pages),
     )
     args += [flag for flag, on in flags if on]
-    args += number("--max-tac", profile.max_tac) + number("--warn-tac", profile.warn_tac)
+    if profile.tac:
+        args += number("--max-tac", profile.max_tac) + number("--warn-tac", profile.warn_tac)
     args += number("--small-text-pt", profile.small_text_pt) + number("--min-dpi", profile.min_dpi)
     args += number("--warn-dpi", profile.warn_dpi) + number("--max-dpi", profile.max_dpi)
     args += number("--max-stretch-pct", profile.max_stretch_pct) + number("--min-text-pt", profile.min_text_pt)
@@ -113,19 +135,6 @@ def missing_tools(profile: Profile, *, verapdf_bin: str = "verapdf", gs_bin: str
     return [binary for binary, wanted in needed if wanted and shutil.which(binary) is None]
 
 
-def exemption(path: pathlib.PurePath, exemptions: collections.abc.Mapping[str, str]) -> str | None:
-    """The reason *path* was declared exempt, or ``None``.
-
-    Each key is a glob matched against the path from any directory level, so
-    ``*_preview.pdf`` and ``res/**`` work without spelling out the whole path
-    (:meth:`pathlib.PurePath.full_match`). The first matching glob wins.
-    """
-    for glob, reason in exemptions.items():
-        if path.full_match(glob) or path.full_match(f"**/{glob}"):
-            return reason
-    return None
-
-
 async def verify_files(
     paths: collections.abc.Iterable[pathlib.Path],
     profile: Profile,
@@ -138,43 +147,24 @@ async def verify_files(
 ) -> list[FileReport]:
     """Verify *paths*, at most *jobs* files at a time, and return the reports in input order.
 
-    A path matching an *exemptions* glob is not checked: its report carries the
-    reason and counts as passing. That is a declaration, never inferred from what
-    the file contains, so a file that merely forgot its metadata still fails.
+    A path matching an *exemptions* glob (at any directory level) is not checked: its report carries the reason and
+    counts as passing. That is a declaration, never inferred from what the file contains, so a file that merely forgot
+    its metadata still fails.
     """
-    gate = asyncio.Semaphore(jobs)
-
-    async def one(path: pathlib.Path) -> FileReport:
-        if (reason := exemption(path, exemptions or {})) is not None:
-            return FileReport(path=path, exempt=reason)
-        async with gate:
-            return await verify_file(path, profile, verapdf_bin=verapdf_bin, gs_bin=gs_bin, timeout=timeout)
-
-    return await asyncio.gather(*(one(p) for p in paths))
+    paths = list(paths)
+    if not paths:
+        return []
+    extra = ["--jobs", str(jobs)] + [f"--exempt={glob}={reason}" for glob, reason in (exemptions or {}).items()]
+    return await _run(paths, profile, extra, verapdf_bin=verapdf_bin, gs_bin=gs_bin, timeout=timeout)
 
 
 def expand_targets(
     paths: collections.abc.Iterable[pathlib.Path], exclude: collections.abc.Iterable[str] = ()
 ) -> list[pathlib.Path]:
-    """Resolve the CLI's file-or-directory arguments to a sorted list of PDFs.
+    """Resolve the CLI's file-or-directory arguments to a list of PDFs, as ``proof-pdf verify`` does.
 
-    A directory contributes every PDF under it, recursively, except those whose
-    path relative to that directory matches an *exclude* glob (``**/res/**``,
-    ``*_preview.pdf``; see :meth:`pathlib.PurePath.full_match`). A file named
-    directly is taken as given, even if it is not named ``.pdf`` or matches an
-    exclude.
+    A directory contributes every PDF under it, recursively and sorted, except those whose path relative to that
+    directory matches an *exclude* glob (``**/res/**``, ``*_preview.pdf``). A file named directly is taken as given,
+    even if it is not named ``.pdf`` or matches an exclude. Each path once, first-seen order.
     """
-    patterns = tuple(exclude)
-    targets: list[pathlib.Path] = []
-    for path in paths:
-        if path.is_dir():
-            targets += sorted(
-                p
-                for p in path.glob("**/*.pdf")
-                if p.is_file() and not any(p.relative_to(path).full_match(g) for g in patterns)
-            )
-        else:
-            targets.append(path)
-    # Preserve first-seen order while dropping the duplicates a caller creates by
-    # naming both a directory and a file inside it.
-    return list(dict.fromkeys(targets))
+    return [pathlib.Path(p) for p in _core.targets([str(p) for p in paths], list(exclude))]

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use globset::{Glob, GlobMatcher};
 
-use super::args::{Binding, ColourMode, Pdfx, TargetVersions, Verify};
+use super::args::{ColourMode, TargetVersions, Verify};
 use super::tools;
 use crate::checks::{self, Files, Geometry, Params, Settings};
 use crate::findings::{Check, CheckResult, Finding, Level, PDFA, Report, TAC, Verdict};
@@ -89,6 +89,11 @@ impl Tool {
 
 /// The plan `verify`'s options describe.
 pub(crate) fn plan(o: &Verify) -> Result<Plan, Usage> {
+    if let Some((option, switch, layer)) = o.idle(|_| true) {
+        return Err(Usage(format!(
+            "--{option} needs --{switch}: {layer} is opt-in since 0.4.0"
+        )));
+    }
     let colour_mode = o.inks.colour_mode.unwrap_or_default();
     let max_tac = o.layers.max_tac.unwrap_or(300.0);
     if let Some(warn) = o.layers.warn_tac.filter(|w| *w >= max_tac) {
@@ -111,11 +116,7 @@ pub(crate) fn plan(o: &Verify) -> Result<Plan, Usage> {
         output_condition: o.inks.output_condition.clone(),
         allow_spots: o.inks.allow_spot.clone(),
         strict_cmyk: o.inks.strict_cmyk,
-        colour_mode: match colour_mode {
-            ColourMode::Cmyk => checks::ColourMode::Cmyk,
-            ColourMode::Rgb => checks::ColourMode::Rgb,
-            ColourMode::Gray => checks::ColourMode::Gray,
-        },
+        colour_mode,
         allow_k_only: o.inks.allow_k_only,
         min_dpi,
         warn_dpi: o.inks.warn_dpi,
@@ -128,17 +129,7 @@ pub(crate) fn plan(o: &Verify) -> Result<Plan, Usage> {
         proof_profile: o.inks.proof_profile.as_ref().map(|p| p.display().to_string()),
         geometry,
     };
-    let pdfx = (!o.layers.no_pdfx).then(|| match o.layers.pdfx.unwrap_or_default() {
-        Pdfx::X4 => Level::X4,
-        Pdfx::X4p => Level::X4p,
-        Pdfx::X5g => Level::X5g,
-        Pdfx::X5pg => Level::X5pg,
-        Pdfx::X5n => Level::X5n,
-        Pdfx::X1a2001 => Level::X1a2001,
-        Pdfx::X32002 => Level::X32002,
-        Pdfx::X1a2003 => Level::X1a2003,
-        Pdfx::X32003 => Level::X32003,
-    });
+    let pdfx = (!o.layers.no_pdfx).then(|| o.layers.pdfx.unwrap_or(Level::X4));
     let timeout = Duration::from_secs_f64(o.timeout.unwrap_or(900.0).max(0.0));
     let mut tools = Vec::new();
     if o.layers.pdfa {
@@ -190,10 +181,7 @@ fn geometry(o: &Verify, trim: &str) -> Result<Geometry, Usage> {
         bleed_mm: o.sizes.bleed_mm.unwrap_or(3.0),
         tolerance_mm: o.sizes.tolerance_mm.unwrap_or(0.25),
         binding_bleed_mm: o.sizes.binding_bleed_mm,
-        binding: match o.sizes.binding.unwrap_or_default() {
-            Binding::Left => "left".to_owned(),
-            Binding::Right => "right".to_owned(),
-        },
+        binding: o.sizes.binding.unwrap_or_default(),
     })
 }
 
@@ -462,6 +450,6 @@ mod tests {
         ];
         let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
         let geometry = plan(&o).unwrap().settings.params.geometry.unwrap();
-        assert_eq!((geometry.binding.as_str(), geometry.trim_w_mm), ("right", 100.0));
+        assert_eq!((geometry.binding, geometry.trim_w_mm), (checks::Binding::Right, 100.0));
     }
 }

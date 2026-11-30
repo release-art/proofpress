@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value as Json, json};
 
-use super::{Recovered, number, pdf_str, reference};
+use super::{Recovered, pdf_str, reference};
 use crate::document::{Dict, Document, Object, Value};
 
 const BUTTON_RADIO: i64 = 1 << 15;
@@ -169,7 +169,7 @@ impl<'a> Reader<'a> {
             .first()
             .and_then(|v| pdf_str(doc, v))
             .map(|v| v.trim_start_matches('/').to_owned());
-        let at: Vec<f64> = rest.iter().skip(1).filter_map(|v| number(doc, v)).collect();
+        let at: Vec<f64> = rest.iter().skip(1).filter_map(|v| doc.number(v)).collect();
         json!({"page": page, "view": view, "at": if at.is_empty() { None } else { Some(at) }})
     }
 
@@ -246,7 +246,7 @@ impl<'a> Reader<'a> {
             .get(b"Rect")
             .and_then(|r| self.doc.resolve(r))
             .and_then(Object::array)
-            .and_then(|r| r.iter().map(|v| number(self.doc, v)).collect());
+            .and_then(|r| r.iter().map(|v| self.doc.number(v)).collect());
         match corners.as_deref() {
             Some(&[x0, y0, x1, y1]) => json!([x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)]),
             _ => Json::Null,

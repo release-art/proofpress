@@ -7,9 +7,20 @@
 //! A report is our own versioned JSON (`schema` 1), shaped so SARIF can be derived from it: a check's status maps to
 //! SARIF's `kind`, a finding's severity to its `level`, the chain to logical locations and `caused_by` to related ones.
 
+use std::any::Any;
+
 use serde::{Serialize, Serializer};
 
 use crate::pipeline::EventId;
+
+/// What a caught panic said, or nothing.
+pub(crate) fn panic_reason(panic: &(dyn Any + Send)) -> String {
+    panic
+        .downcast_ref::<&str>()
+        .map(ToString::to_string)
+        .or_else(|| panic.downcast_ref::<String>().cloned())
+        .unwrap_or_default()
+}
 
 /// One standard and a clause number in it, such as ISO 15930-7, 6.4.3.3. Numbers only: no titles or text.
 #[derive(Debug, PartialEq, Eq)]
@@ -32,6 +43,7 @@ pub enum Severity {
 
 /// A PDF/X conformance level a check belongs to, or `Print` for proof-pdf's own print checks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub enum Level {
     /// PDF/X-4 (ISO 15930-7).
     X4,
@@ -44,14 +56,19 @@ pub enum Level {
     /// PDF/X-5n (ISO 15930-8).
     X5n,
     /// PDF/X-1a:2001 (ISO 15930-1).
+    #[cfg_attr(feature = "cli", value(name = "x1a-2001"))]
     X1a2001,
     /// PDF/X-3:2002 (ISO 15930-3).
+    #[cfg_attr(feature = "cli", value(name = "x3-2002"))]
     X32002,
     /// PDF/X-1a:2003 (ISO 15930-4).
+    #[cfg_attr(feature = "cli", value(name = "x1a-2003"))]
     X1a2003,
     /// PDF/X-3:2003 (ISO 15930-6).
+    #[cfg_attr(feature = "cli", value(name = "x3-2003"))]
     X32003,
     /// A house check, not from a PDF/X standard.
+    #[cfg_attr(feature = "cli", value(skip))]
     Print,
 }
 
@@ -243,6 +260,15 @@ impl Finding {
             chain: Vec::new(),
             caused_by: None,
             page: None,
+        }
+    }
+
+    /// The same finding as a warning.
+    #[must_use]
+    pub fn warning(self) -> Self {
+        Self {
+            severity: Severity::Warning,
+            ..self
         }
     }
 

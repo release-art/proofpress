@@ -19,7 +19,6 @@ use read_fonts::types::GlyphId;
 use read_fonts::{FontRef, TableProvider};
 
 use super::encoding::{Base, Encoding};
-use super::font;
 use super::program::{self, Format};
 use super::sfnt;
 use crate::document::{Dict, Document, Object, Value};
@@ -151,7 +150,7 @@ fn type3(doc: &Document, font: &Dict, encoding: Encoding) -> Box<dyn Fn(u8) -> L
         .and_then(|m| doc.resolve(m))
         .and_then(Object::array)
         .and_then(<[Object]>::first)
-        .and_then(|n| font::number(doc, n))
+        .and_then(|n| doc.number(n))
         .unwrap_or(0.001)
         * 1000.0;
     let procs: BTreeMap<Vec<u8>, Option<f64>> = font

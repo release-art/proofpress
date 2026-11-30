@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::ink::{describe, is_k_only};
-use super::modes::{Page, intent_family, on_page, pages, shown, text, warning};
+use super::modes::{Page, intent_family, on_page, pages, shown, text};
 use super::{ColourMode, Settings};
 use crate::common::family::{self, Family};
 use crate::common::raster;
@@ -56,7 +56,7 @@ pub(super) fn gray_only(doc: &Document, settings: &Settings) -> Vec<Finding> {
         if !spots.is_empty() {
             let names: Vec<&str> = spots.iter().map(String::as_str).collect();
             let message = format!("spot colour(s) {} have no gray value", names.join(", "));
-            out.push(warning(on_page(GRAY_ONLY, number, message)));
+            out.push(on_page(GRAY_ONLY, number, message).warning());
         }
     }
     out
@@ -151,15 +151,6 @@ fn image_problem(
     })
 }
 
-fn number(object: &Object) -> Option<f64> {
-    match object.value {
-        #[expect(clippy::cast_precision_loss, reason = "a PDF integer")]
-        Value::Integer(n) => Some(n as f64),
-        Value::Real(r) => Some(r),
-        _ => None,
-    }
-}
-
 /// The highest cyan, magenta and yellow ink in a `DeviceCMYK` image's 8-bit samples after its `/Decode`; `None` when
 /// they cannot be read: other than 8 bits, a mask with an image filter, an image filter other than a CMYK JPEG or JPEG 2000, run-length data, or a `/Decode` that is not a plain or
 /// inverted mapping.
@@ -169,7 +160,7 @@ fn cmy_ink(doc: &Document, num: u32) -> Option<[u8; 3]> {
     let dict = doc.stream_dict(num).unwrap_or(&empty);
     let get = |key: &[u8]| dict.get(key).and_then(|v| doc.resolve(v));
     // Python's `int()`: 8.5 bits is 8.
-    if !(8.0..9.0).contains(&get(b"BitsPerComponent").map_or(Some(0.0), number)?) {
+    if !(8.0..9.0).contains(&get(b"BitsPerComponent").map_or(Some(0.0), Object::number)?) {
         return None;
     }
     let filters: Vec<&[u8]> = match get(b"Filter").map(|f| &f.value) {
@@ -206,7 +197,7 @@ fn cmy_ink(doc: &Document, num: u32) -> Option<[u8; 3]> {
     };
     let decode: Vec<f64> = match get(b"Decode").map(|d| &d.value) {
         None => [0.0, 1.0].repeat(4),
-        Some(Value::Array(items)) => items.iter().map(|v| number(doc.resolve(v)?)).collect::<Option<_>>()?,
+        Some(Value::Array(items)) => items.iter().map(|v| doc.number(v)).collect::<Option<_>>()?,
         Some(_) => return None,
     };
     if decode.len() != 8 || decode.iter().any(|d| ![0.0, 1.0].contains(d)) {

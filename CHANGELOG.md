@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-27
+
+### Changed
+
+- Python 3.11 and later: one `abi3` wheel per platform (not free-threaded).
+- `--flavour` without `--pdfa`, and `--max-tac`/`--warn-tac` without `--tac`, are a usage error (exit 64).
+- A command-line switch (`--no-pdfa`, `--no-colour`, ...) wins over its config key either way.
+- ICC registry findings give the date of the built-in registry copy.
+- Messages quote and print numbers the Rust way: `expected "FOGRA39"`, `297.0011`.
+- `core.verify_files` and `core.expand_targets` run through `proof-pdf verify`: same globs (`*` may cross `/`),
+  default `jobs` 4.
+- The Python commands' config tables are read by the same code as `verify`'s.
+
+### Removed
+
+- `load_profile`'s `command` argument.
+- The hidden `preview --gs`, `preview --timeout` and `extract --gs` options and their config keys.
+- `preview.preview_file` and `inventory.inspect_file`: use `render_pdf` and `inspect_pdf`.
+- `models.mm_to_pt` and `PageGeometry.bleeds_mm`.
+
+### Fixed
+
+- Config files failed with an `AttributeError` under Typer 0.29; Typer is capped below 0.29.
+- Over 4096 unrestored `q` or operands before an operator fail the new check `content.limit` instead of exhausting
+  memory.
+
 ## [0.4.0] - 2026-11-27
 
 proof-pdf now runs on a core written in Rust: every check, and the PDF reading and writing of every command. pikepdf and
@@ -300,7 +326,8 @@ First release.
 - Weekly Docker image builds, with `:latest`, `:tl2025` and a `:<version>` tag per release. Each image records its
   commit, and `proof-pdf --version` shows it.
 
-[Unreleased]: https://github.com/release-art/proofpress/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/release-art/proofpress/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/release-art/proofpress/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/release-art/proofpress/compare/v0.3.8...v0.4.0
 [0.3.8]: https://github.com/release-art/proofpress/compare/v0.3.7...v0.3.8
 [0.3.7]: https://github.com/release-art/proofpress/compare/v0.3.6...v0.3.7

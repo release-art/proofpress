@@ -312,7 +312,7 @@ fn claim(doc: &Document) -> Option<String> {
 }
 
 /// A file's trailer `/ID`, when it is two strings.
-fn trailer_id(doc: &Document) -> Option<[Vec<u8>; 2]> {
+pub(super) fn trailer_id(doc: &Document) -> Option<[Vec<u8>; 2]> {
     let items = doc
         .trailer()
         .get(b"ID")

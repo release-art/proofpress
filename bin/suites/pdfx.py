@@ -25,7 +25,7 @@ import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TESTDB = pathlib.Path(os.environ.get("PROOF_PDF_TEST_DB", ROOT.parent / "proof-pdf-test-db"))
-ENGINE = ROOT / "rust" / "target" / "release" / "examples" / "verify"
+ENGINE = ROOT / "rust" / "target" / "release" / "proof-pdf"
 RANK = ("crash", "timeout", "refused", "gaps", "accepted")
 
 
@@ -38,20 +38,24 @@ def engine_version() -> str:
 def run(path: pathlib.Path, level: str, timeout: float) -> dict:
     start = time.monotonic()
     try:
-        done = subprocess.run([str(ENGINE), level, str(path)], capture_output=True, text=True, timeout=timeout)
+        # Each file alone, at the PDF/X level only: no config file, no print checks that are on by default.
+        argv = [str(ENGINE), "--no-config", "verify", str(path), "--json", "--pdfx", level, "--file-alone"]
+        argv += ["--no-colour", "--no-missing-glyphs", "--no-fonts"]
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return {"outcome": "timeout", "seconds": timeout}
     seconds = round(time.monotonic() - start, 2)
     if done.returncode not in (0, 1, 2):
         return {"outcome": "crash", "seconds": seconds, "detail": done.stderr.strip()[-300:]}
-    report = json.loads(done.stdout)
+    report = json.loads(done.stdout)[0]
     outcome = {"refused": "refused", "damaged": "gaps"}.get(report["structure"], "accepted")
     return {"outcome": outcome, "seconds": seconds, "report": report}
 
 
 def compare(expected: dict, report: dict) -> str:
-    evaluated = {c["id"] for c in report["checks"]}
-    failed = {c["id"] for c in report["checks"] if c["status"] != "pass"}
+    pdfx = [c for c in report["checks"] if c["id"].startswith("x")]
+    evaluated = {c["id"] for c in pdfx}
+    failed = {c["id"] for c in pdfx if c["status"] != "pass"}
     want = set(expected.get("expect", {})) & evaluated
     return "" if failed == want else f"expected {sorted(want)}, got {sorted(failed)}"
 
@@ -74,7 +78,9 @@ def main() -> int:
             if wanted and record["duplicate_of"] is None and not record["malicious"]:
                 files.setdefault(record["path"], None)
 
-    subprocess.run(["cargo", "build", "--release", "--example", "verify"], cwd=ROOT / "rust", check=True)
+    subprocess.run(
+        ["cargo", "build", "--release", "--features", "cli", "--bin", "proof-pdf"], cwd=ROOT / "rust", check=True
+    )
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         level = {path: (files[path] or {}).get("levels", [args.level])[0] for path in files}
         futures = {path: pool.submit(run, TESTDB / path, level[path], args.timeout) for path in files}

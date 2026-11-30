@@ -56,12 +56,12 @@ RUN cd /tmp && rustup toolchain install && rustup default "$(sed -n 's/^channel 
 RUN pip install --no-cache-dir pdm
 WORKDIR /app
 # The release workflow passes the tag; there is no .git in the build context to read it from.
-ARG PKG_VERSION=0.0.0
+ARG VERSION=0.0.0
 COPY pyproject.toml pdm.lock README.md LICENSE NOTICE /app/
 COPY rust /app/rust
 COPY bin/rust/set-version.sh /app/bin/rust/set-version.sh
 COPY src /app/src
-RUN bin/rust/set-version.sh "${PKG_VERSION}"
+RUN bin/rust/set-version.sh "${VERSION}"
 
 # ---- proof-pdf's venv, from the lockfile ------------------------------------------
 FROM builder AS app

@@ -72,7 +72,6 @@ jobs:
           build-args: |
             VERSION=${{ env.PKG_VERSION }}
             REVISION=${{ env.REVISION }}
-            PKG_VERSION=${{ env.PKG_VERSION }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - id: lualatex-python
@@ -85,7 +84,6 @@ jobs:
           build-args: |
             VERSION=${{ env.PKG_VERSION }}
             REVISION=${{ env.REVISION }}
-            PKG_VERSION=${{ env.PKG_VERSION }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - id: full
@@ -98,7 +96,6 @@ jobs:
           build-args: |
             VERSION=${{ env.PKG_VERSION }}
             REVISION=${{ env.REVISION }}
-            PKG_VERSION=${{ env.PKG_VERSION }}
           cache-from: type=gha,scope=${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
       - run: |
