@@ -7,47 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Messages write numbers and quoted names the Rust way, no longer as Python did: `expected "FOGRA39"`, not
-  `expected 'FOGRA39'`; a measured value in full (`297.0011`), not to six digits. Page sizes in `page-size` are given
-  to 0.1 mm.
-- `proof_pdf.core.verify_files` runs one `proof-pdf verify` over all the files, so its exemption globs and
-  `core.expand_targets`'s exclude globs match as the command's do (`*` may cross a `/`). Its default `jobs` is 4, as
-  the command's.
-- The Python commands' config tables are read by the same code as `verify`'s; an unknown table's error lists every
-  command.
-
-### Removed
-
-- `proof_pdf.load_profile`'s `command` argument, which took only `"verify"`.
-- The hidden `preview --gs`, `preview --timeout` and `extract --gs` options, ignored since previews stopped using
-  Ghostscript. The same keys in a config file are now an error, like any unknown key.
-- `proof_pdf.preview.preview_file` and `proof_pdf.inventory.inspect_file`, the async wrappers: call `render_pdf` and
-  `inspect_pdf`.
-- `proof_pdf.models.mm_to_pt` and `PageGeometry.bleeds_mm`, which nothing used.
-
 ## [0.5.0] - 2026-11-27
 
 ### Changed
 
-- **Python 3.11 and later**, no longer 3.15 only: one `abi3` wheel per platform. Free-threaded CPython cannot load it.
-- `--flavour` without `--pdfa`, and `--max-tac` or `--warn-tac` without `--tac` (or the same keys in a config file),
-  are a usage error (exit 64): since 0.4.0 made PDF/A and total ink opt-in, a pipeline upgraded from 0.3 would
-  otherwise silently stop running them.
-- A switch on the command line (`--no-pdfa`, `--no-pdfx`, `--no-colour`, ...) wins over its config key either way.
-- `preview --gs`, `preview --timeout` and `extract --gs` (and their config keys) are still accepted but print a warning
-  that they are ignored: previews no longer use Ghostscript.
-- Findings that judge by the built-in copy of the ICC characterization registry give the copy's date, e.g.
-  `is not a name in the ICC registry (copy of 2026-11-25)`, since verifying never fetches the registry.
+- Python 3.11 and later: one `abi3` wheel per platform (not free-threaded).
+- `--flavour` without `--pdfa`, and `--max-tac`/`--warn-tac` without `--tac`, are a usage error (exit 64).
+- A command-line switch (`--no-pdfa`, `--no-colour`, ...) wins over its config key either way.
+- ICC registry findings give the date of the built-in registry copy.
+- Messages quote and print numbers the Rust way: `expected "FOGRA39"`, `297.0011`.
+- `core.verify_files` and `core.expand_targets` run through `proof-pdf verify`: same globs (`*` may cross `/`),
+  default `jobs` 4.
+- The Python commands' config tables are read by the same code as `verify`'s.
+
+### Removed
+
+- `load_profile`'s `command` argument.
+- The hidden `preview --gs`, `preview --timeout` and `extract --gs` options and their config keys.
+- `preview.preview_file` and `inventory.inspect_file`: use `render_pdf` and `inspect_pdf`.
+- `models.mm_to_pt` and `PageGeometry.bleeds_mm`.
 
 ### Fixed
 
-- Commands that read a config file failed with an `AttributeError` when Typer 0.29 was installed; Typer is now capped
-  below 0.29.
-- A content stream that saves more than 4096 graphics states (`q`) without restoring them, or puts more than 4096
-  operands before an operator, fails the new check `content.limit` and is not read further: a 39 KB file of 20 million
-  `q` took 17.7 GB of memory.
+- Config files failed with an `AttributeError` under Typer 0.29; Typer is capped below 0.29.
+- Over 4096 unrestored `q` or operands before an operator fail the new check `content.limit` instead of exhausting
+  memory.
 
 ## [0.4.0] - 2026-11-27
 
