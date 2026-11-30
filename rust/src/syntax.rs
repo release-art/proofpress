@@ -16,7 +16,7 @@ use crate::findings::{
 
 pub(crate) use object::{Dict, Note, Object, Read, Value, read};
 
-pub(crate) use lexer::{Defect, Reason as LexReason, is_white};
+pub(crate) use lexer::{Defect, Reason as LexReason, hex_bytes, is_white};
 use lexer::{Kind, Token};
 
 /// Which grammar to read.

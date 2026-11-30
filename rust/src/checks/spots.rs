@@ -7,6 +7,7 @@ use super::Settings;
 use std::collections::BTreeMap;
 
 use super::intent;
+use super::modes::text;
 use super::walk::dicts;
 use crate::common::family::{self, Family};
 use crate::common::function;
@@ -51,10 +52,6 @@ const BLEND_MODES: [&[u8]; 17] = [
     b"Color",
     b"Luminosity",
 ];
-
-fn text(name: &[u8]) -> String {
-    String::from_utf8_lossy(name).into_owned()
-}
 
 /// Every `DeviceN` space print elements use, resolved, with where it was painted.
 fn used_device_n(doc: &Document) -> Vec<(Vec<Object>, Vec<Location>)> {
@@ -252,19 +249,6 @@ fn separations(doc: &Document) -> Vec<(Vec<u8>, Object, Object, Vec<Location>)> 
     out
 }
 
-/// A number's value, integer or real.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "PDF 1.6 caps integers at 2^31, well inside f64's exact range"
-)]
-fn number(value: &Value) -> Option<f64> {
-    match value {
-        Value::Integer(i) => Some(*i as f64),
-        Value::Real(r) => Some(*r),
-        _ => None,
-    }
-}
-
 /// Whether two numbers are the same value: 6.4.3.4 asks for the same value, not a close one.
 #[expect(
     clippy::float_cmp,
@@ -310,7 +294,7 @@ fn same(doc: &Document, left: &Object, right: &Object, depth: usize) -> bool {
                     .filter(|(key, _)| !skip(key))
                     .all(|(key, value)| rights.get(key).is_some_and(|other| same(doc, value, other, depth + 1)))
         }
-        (lefts, rights) => match (number(lefts), number(rights)) {
+        (lefts, rights) => match (lefts.number(), rights.number()) {
             (Some(l), Some(r)) => equal(l, r),
             _ => lefts == rights,
         },
@@ -591,7 +575,7 @@ pub(super) fn solidities(doc: &Document, _: &Settings) -> Vec<Finding> {
             continue;
         };
         for (ink, value) in values.entries() {
-            let Some(value) = doc.resolve(value).and_then(|v| number(&v.value)) else {
+            let Some(value) = doc.number(value) else {
                 continue;
             };
             if seen.get(ink).is_some_and(|v| !equal(*v, value)) {

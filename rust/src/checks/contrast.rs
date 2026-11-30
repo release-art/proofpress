@@ -13,10 +13,9 @@ use super::Settings;
 use super::text::paints;
 use crate::common::family::Family;
 use crate::common::lab::{Lab, Model};
-use crate::common::pyfmt::g;
 use crate::common::rect::Rect;
 use crate::document::{Document, Object, Value};
-use crate::findings::{CONTRAST, Finding, Location, Severity};
+use crate::findings::{CONTRAST, Finding, Location};
 use crate::graphics::{Fill, Kind};
 
 pub(super) const NO_CMYK: &str = "no CMYK profile: the PDF has no CMYK output intent and none was given";
@@ -190,21 +189,21 @@ pub(super) fn contrast(doc: &Document, settings: &Settings) -> Vec<Finding> {
             let smallest = sizes.iter().copied().fold(f64::INFINITY, f64::min);
             let message = format!(
                 "text in {text} on {ground} differs by only {delta:.1} L* (minimum {}; {} run(s), smallest {smallest:.1}pt)",
-                g(minimum),
+                minimum,
                 sizes.len()
             );
             out.push(Finding::new(CONTRAST, message).at(vec![Location::Page(page)]));
         }
     }
     for page in unmeasured {
-        out.push(Finding {
-            severity: Severity::Warning,
-            ..Finding::new(
+        out.push(
+            Finding::new(
                 CONTRAST,
                 "text over an image, a shading or a spot colour: contrast not measured",
             )
             .at(vec![Location::Page(page)])
-        });
+            .warning(),
+        );
     }
     out
 }
@@ -215,6 +214,7 @@ mod tests {
     use crate::checks::Params;
     use crate::checks::test_doc::paged;
     use crate::findings::Level;
+    use crate::findings::Severity;
 
     const PROFILE: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),

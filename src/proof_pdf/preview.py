@@ -9,7 +9,6 @@ Pages are rendered by the Rust core with ``hayro``, which reads files leniently,
 gets a picture. The whole MediaBox is rendered; anything outside the CropBox is left blank. No external tool is needed.
 """
 
-import asyncio
 import pathlib
 
 from ._internal import _core
@@ -39,10 +38,3 @@ def render_pdf(
         target.write_bytes(data)
         written.append(target)
     return written
-
-
-async def preview_file(
-    pdf_path: pathlib.Path, out_dir: pathlib.Path, *, dpi: int, guides: bool, safe_mm: float | None
-) -> list[pathlib.Path]:
-    """:func:`render_pdf` in a worker thread, so a batch of files does not block the event loop."""
-    return await asyncio.to_thread(render_pdf, pdf_path, out_dir, dpi=dpi, guides=guides, safe_mm=safe_mm)

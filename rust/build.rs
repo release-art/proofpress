@@ -43,18 +43,31 @@ struct Entry {
     cite: BTreeMap<String, BTreeMap<String, String>>,
 }
 
-/// The older levels and the standard each is defined by: a check reused from X-4 cites that standard's clause there.
-const OLDER: &[(&str, &str)] = &[
-    ("x1a-2001", "iso-15930-1"),
-    ("x3-2002", "iso-15930-3"),
-    ("x1a-2003", "iso-15930-4"),
-    ("x3-2003", "iso-15930-6"),
+/// Every level: its name, the standard that defines it, and its title. An older level (PDF/X-1a or PDF/X-3) reuses X-4
+/// checks, citing its own standard's clause there.
+const LEVELS: &[(&str, &str, &str)] = &[
+    ("x4", "iso-15930-7", "PDF/X-4"),
+    ("x4p", "iso-15930-7", "PDF/X-4p"),
+    ("x5g", "iso-15930-8", "PDF/X-5g"),
+    ("x5pg", "iso-15930-8", "PDF/X-5pg"),
+    ("x5n", "iso-15930-8", "PDF/X-5n"),
+    ("x1a-2001", "iso-15930-1", "PDF/X-1a:2001"),
+    ("x3-2002", "iso-15930-3", "PDF/X-3:2002"),
+    ("x1a-2003", "iso-15930-4", "PDF/X-1a:2003"),
+    ("x3-2003", "iso-15930-6", "PDF/X-3:2003"),
+    ("print", "iso-32000-2", "Print checks"),
 ];
 
 const SEVERITIES: &[&str] = &["error", "warning"];
-const LEVELS: &[&str] = &[
-    "x4", "x4p", "x5g", "x5pg", "x5n", "x1a-2001", "x3-2002", "x1a-2003", "x3-2003", "print",
-];
+
+/// The older levels and the standard each is defined by.
+fn older() -> impl Iterator<Item = (&'static str, &'static str)> {
+    LEVELS
+        .iter()
+        .filter(|(_, standard, _)| !matches!(*standard, "iso-15930-7" | "iso-15930-8" | "iso-32000-2"))
+        .map(|(level, standard, _)| (*level, *standard))
+}
+
 const TOOLS: &[&str] = &["veraPDF", "Ghostscript"];
 
 fn main() {
@@ -116,8 +129,9 @@ fn validate(checks: &[Entry], known: &BTreeSet<String>) -> Vec<String> {
         if !SEVERITIES.contains(&c.severity.as_str()) {
             problems.push(format!("{id}: severity {:?} is not one of {SEVERITIES:?}", c.severity));
         }
-        if c.applies.is_empty() || c.applies.iter().any(|a| !LEVELS.contains(&a.as_str())) {
-            problems.push(format!("{id}: applies {:?} must name some of {LEVELS:?}", c.applies));
+        let names: Vec<&str> = LEVELS.iter().map(|(name, ..)| *name).collect();
+        if c.applies.is_empty() || c.applies.iter().any(|a| !names.contains(&a.as_str())) {
+            problems.push(format!("{id}: applies {:?} must name some of {names:?}", c.applies));
         }
         for clause in &c.clauses {
             if !known.contains(clause) {
@@ -156,8 +170,8 @@ fn citations(c: &Entry) -> Vec<String> {
         .filter_map(|cl| cl.strip_prefix("iso-15930-7:"))
         .collect();
     let mut problems = Vec::new();
-    for (level, standard) in OLDER {
-        let map = c.cite.get(*level);
+    for (level, standard) in older() {
+        let map = c.cite.get(level);
         if c.applies.iter().any(|a| a == level) {
             let missing: Vec<&&str> = x4
                 .iter()
@@ -183,7 +197,7 @@ fn citations(c: &Entry) -> Vec<String> {
         }
     }
     for level in c.cite.keys() {
-        if !OLDER.iter().any(|(l, _)| l == level) {
+        if !older().any(|(l, _)| l == level) {
             problems.push(format!("{id}: cite.{level} is not an older level"));
         }
     }
@@ -224,10 +238,9 @@ fn code(checks: &[Entry]) -> String {
             })
             .collect();
         let applies: Vec<String> = c.applies.iter().map(|a| format!("Level::{}", variant(a))).collect();
-        let cites: Vec<String> = OLDER
-            .iter()
+        let cites: Vec<String> = older()
             .flat_map(|(level, standard)| {
-                c.cite.get(*level).into_iter().flatten().map(move |(from, to)| {
+                c.cite.get(level).into_iter().flatten().map(move |(from, to)| {
                     format!(
                         "(Level::{}, {from:?}, Clause {{ standard: {standard:?}, number: {to:?} }})",
                         variant(level)
@@ -269,18 +282,7 @@ fn readme(checks: &[Entry]) -> String {
         "Generated from `rust/checks.toml`; every check, with its clauses, is in [rust/CHECKS.md](rust/CHECKS.md).\n\n\
          | Level | Implemented | Not yet | Not checkable (skip) |\n|---|---|---|---|\n",
     );
-    for (level, name) in [
-        ("x4", "PDF/X-4"),
-        ("x4p", "PDF/X-4p"),
-        ("x5g", "PDF/X-5g"),
-        ("x5pg", "PDF/X-5pg"),
-        ("x5n", "PDF/X-5n"),
-        ("x1a-2001", "PDF/X-1a:2001"),
-        ("x3-2002", "PDF/X-3:2002"),
-        ("x1a-2003", "PDF/X-1a:2003"),
-        ("x3-2003", "PDF/X-3:2003"),
-        ("print", "Print checks"),
-    ] {
+    for (level, _, name) in LEVELS {
         let of = |status: &str| {
             checks
                 .iter()

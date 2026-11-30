@@ -208,8 +208,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { repo: homebrew-tap, file: Formula/proof-pdf.rb, generator: bin/homebrew-formula.py }
-          - { repo: scoop-bucket, file: bucket/proof-pdf.json, generator: bin/scoop-manifest.py }
+          - { repo: homebrew-tap, file: Formula/proof-pdf.rb, package: homebrew }
+          - { repo: scoop-bucket, file: bucket/proof-pdf.json, package: scoop }
     name: ${{ matrix.repo }}
     runs-on: ubuntu-latest
     permissions:
@@ -234,7 +234,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$(dirname "package-repo/${{ matrix.file }}")"
-          python ${{ matrix.generator }} "$GITHUB_REF_NAME" > "package-repo/${{ matrix.file }}"
+          python bin/package-manifest.py ${{ matrix.package }} "$GITHUB_REF_NAME" > "package-repo/${{ matrix.file }}"
       - name: Commit and push as the workflow bot
         working-directory: package-repo
         env:

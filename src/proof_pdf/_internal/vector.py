@@ -383,12 +383,6 @@ def _clusters(nodes: list, gap_pt: float) -> list[list]:
     order = sorted(range(len(nodes)), key=lambda i: nodes[i].bbox[0])
     parent = list(range(len(nodes)))
 
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
     for a, i in enumerate(order):
         for j in order[a + 1 :]:
             if nodes[j].bbox[0] > nodes[i].bbox[2] + widest:
@@ -396,10 +390,10 @@ def _clusters(nodes: list, gap_pt: float) -> list[list]:
             if isinstance(nodes[i], Label) and isinstance(nodes[j], Label):
                 continue
             if _touch(nodes[i].bbox, nodes[j].bbox, max(reach[i], reach[j])):
-                parent[find(j)] = find(i)
+                parent[_find(parent, j)] = _find(parent, i)
     members: dict[int, list[int]] = {}
     for i in range(len(nodes)):
-        members.setdefault(find(i), []).append(i)
+        members.setdefault(_find(parent, i), []).append(i)
     return [[nodes[i] for i in sorted(indexes)] for indexes in members.values()]
 
 
@@ -409,6 +403,14 @@ def _area(r: Rect) -> float:
 
 def _touch(a: Rect, b: Rect, gap: float) -> bool:
     return a[0] <= b[2] + gap and b[0] <= a[2] + gap and a[1] <= b[3] + gap and b[1] <= a[3] + gap
+
+
+def _find(parent: list[int], i: int) -> int:
+    """The root of *i* in the union-find forest *parent*, halving the path on the way."""
+    while parent[i] != i:
+        parent[i] = parent[parent[i]]
+        i = parent[i]
+    return i
 
 
 def _union(rects: list[Rect]) -> Rect:

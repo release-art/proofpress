@@ -17,11 +17,6 @@ MM_PER_IN = 25.4
 PT_PER_IN = 72.0
 
 
-def mm_to_pt(mm: float) -> float:
-    """Millimetres as PDF user-space points."""
-    return mm / MM_PER_IN * PT_PER_IN
-
-
 def pt_to_mm(pt: float) -> float:
     """PDF user-space points as millimetres."""
     return pt / PT_PER_IN * MM_PER_IN
@@ -80,17 +75,6 @@ class PageGeometry:
     tolerance_mm: float = 0.25
     binding_bleed_mm: float | None = None  # on the binding edge; None means the same as bleed_mm
     binding: str = "left"  # the binding edge of page 1, "left" or "right"; the other side on page 2, and so on
-
-    def bleeds_mm(self, page: int) -> tuple[float, float, float, float]:
-        """The bleed expected on (left, bottom, right, top) of the 1-based *page*: the binding edge alternates."""
-        binding = self.bleed_mm if self.binding_bleed_mm is None else self.binding_bleed_mm
-        left_binds = (self.binding == "left") == (page % 2 == 1)
-        return (
-            binding if left_binds else self.bleed_mm,
-            self.bleed_mm,
-            self.bleed_mm if left_binds else binding,
-            self.bleed_mm,
-        )
 
 
 @dataclasses.dataclass(frozen=True)

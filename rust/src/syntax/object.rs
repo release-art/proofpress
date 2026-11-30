@@ -125,12 +125,29 @@ impl Dict {
     }
 }
 
+impl Value {
+    /// An integer or a real, as f64.
+    pub(crate) fn number(&self) -> Option<f64> {
+        match *self {
+            #[expect(clippy::cast_precision_loss, reason = "PDF integers are far below 2^53")]
+            Value::Integer(i) => Some(i as f64),
+            Value::Real(r) => Some(r),
+            _ => None,
+        }
+    }
+}
+
 impl Object {
     pub(crate) fn integer(&self) -> Option<i64> {
         match self.value {
             Value::Integer(i) => Some(i),
             _ => None,
         }
+    }
+
+    /// An integer or a real, as f64.
+    pub(crate) fn number(&self) -> Option<f64> {
+        self.value.number()
     }
 
     pub(crate) fn name(&self) -> Option<&[u8]> {

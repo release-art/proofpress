@@ -22,6 +22,7 @@
 //! given on the command line wins. Unknown keys, tables and a higher `schema` are errors, so a typo cannot turn a check
 //! off. Tables of the commands still in Python (`inspect`, `preview`, `texlog`, `extract`, `crop`) are left to them.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use clap::ValueEnum;
@@ -32,7 +33,8 @@ use super::run::{Usage, io_message};
 
 const NAME: &str = "proof-pdf.toml";
 const SCHEMA: i64 = 1;
-const PYTHON_COMMANDS: [&str; 5] = ["inspect", "preview", "texlog", "extract", "crop"];
+/// The commands a config file may hold a table for: `verify`, and those still in Python.
+const COMMANDS: [&str; 6] = ["crop", "extract", "inspect", "preview", "texlog", "verify"];
 
 /// The nearest `proof-pdf.toml`, or `pyproject.toml` with a `[tool.proof-pdf]` table, from `start` upwards.
 pub(crate) fn find(start: &Path) -> Option<PathBuf> {
@@ -60,6 +62,12 @@ fn tool_table(pyproject: &Table) -> Option<Table> {
 
 /// The `[verify]` table the file at `path` describes, with `profile`'s chain merged over it, key by key.
 pub(crate) fn load(path: &Path, profile: Option<&str>) -> Result<Table, Usage> {
+    Ok(tables(path, profile)?.remove("verify").unwrap_or_default())
+}
+
+/// Every command's table the file at `path` describes, each with `profile`'s chain merged over it, key by key. The
+/// keys are not checked here: `verify`'s are by [`apply`], the Python commands' by Python.
+pub(crate) fn tables(path: &Path, profile: Option<&str>) -> Result<BTreeMap<&'static str, Table>, Usage> {
     let file = read(path)?;
     let mut table = if path.file_name().is_some_and(|n| n == "pyproject.toml") {
         tool_table(&file).ok_or_else(|| Usage(format!("{} has no [tool.proof-pdf] table", path.display())))?
@@ -76,13 +84,15 @@ pub(crate) fn load(path: &Path, profile: Option<&str>) -> Result<Table, Usage> {
         }
     }
     let profiles = table.remove("profiles").unwrap_or_else(|| Value::Table(Table::new()));
-    let mut merged = command(&table, "verify", &format!("{at}: [verify]"))?;
-    for (key, _) in &table {
-        if key != "verify" && !PYTHON_COMMANDS.contains(&key.as_str()) {
-            return Err(Usage(format!(
-                "{at}: [{key}] is not a command or setting this proof-pdf knows"
-            )));
-        }
+    if let Some(key) = table.keys().find(|k| !COMMANDS.contains(&k.as_str())) {
+        return Err(Usage(format!(
+            "{at}: [{key}] is not a command; the commands are {}",
+            COMMANDS.join(", ")
+        )));
+    }
+    let mut merged = BTreeMap::new();
+    for name in COMMANDS {
+        merged.insert(name, command(&table, name, &format!("{at}: [{name}]"))?);
     }
     let Some(name) = profile else { return Ok(merged) };
     let profiles = profiles.as_table().cloned().unwrap_or_default();
@@ -113,12 +123,12 @@ pub(crate) fn load(path: &Path, profile: Option<&str>) -> Result<Table, Usage> {
             .and_then(Value::as_table)
             .cloned()
             .unwrap_or_default();
-        merged.extend(command(&own, "verify", &format!("{at}: [profiles.{name}.verify]"))?);
-        let unknown = own
-            .keys()
-            .find(|k| *k != "verify" && *k != "extends" && !PYTHON_COMMANDS.contains(&k.as_str()));
-        if let Some(key) = unknown {
+        if let Some(key) = own.keys().find(|k| *k != "extends" && !COMMANDS.contains(&k.as_str())) {
             return Err(Usage(format!("{at}: [profiles.{name}] has no setting {key:?}")));
+        }
+        for command_name in COMMANDS {
+            let layer = command(&own, command_name, &format!("{at}: [profiles.{name}.{command_name}]"))?;
+            merged.entry(command_name).or_default().extend(layer);
         }
     }
     Ok(merged)
@@ -297,7 +307,8 @@ fn float(n: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::args::{Binding, Cli, ColourMode, Command, Pdfx, TargetVersions};
+    use crate::cli::args::{Binding, Cli, ColourMode, Command, TargetVersions};
+    use crate::findings::Level;
     use clap::Parser;
 
     /// A fresh directory for one test.
@@ -429,7 +440,7 @@ mod tests {
         assert_eq!(o.exempt, ["manual.pdf=never printed"]);
         assert_eq!(
             (o.layers.pdfx, o.layers.pdfa, o.layers.tac),
-            (Some(Pdfx::X4p), true, true)
+            (Some(Level::X4p), true, true)
         );
         assert_eq!((o.inks.no_colour, o.inks.colour_mode), (true, Some(ColourMode::Gray)));
         assert_eq!(o.inks.proof_profile, Some(PathBuf::from("/cfg/p.icc")));
@@ -478,12 +489,12 @@ mod tests {
         apply(&mut o, &off, Path::new("/"), "t").unwrap();
         assert_eq!(
             (o.layers.no_pdfx, o.layers.pdfx, o.layers.pdfa),
-            (false, Some(Pdfx::X4), true)
+            (false, Some(Level::X4), true)
         );
         assert!(!o.inks.no_colour && !o.lettering.no_missing_glyphs && !o.lettering.no_fonts);
         let mut o = options(&["--pdfx", "x4"]);
         apply(&mut o, &"pdfx = 'x5n'".parse().unwrap(), Path::new("/"), "t").unwrap();
-        assert_eq!(o.layers.pdfx, Some(Pdfx::X4));
+        assert_eq!(o.layers.pdfx, Some(Level::X4));
         let mut o = options(&["--no-pdfx"]);
         assert!(error(apply(&mut o, &"pdfx = 'x9'".parse().unwrap(), Path::new("/"), "t")).contains("x4, x4p"));
     }

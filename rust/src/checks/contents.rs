@@ -6,6 +6,7 @@
 //! them), tiling pattern and Type 3 glyph, each read alone.
 
 use super::Settings;
+use super::modes::text;
 use super::walk::dicts;
 use crate::content::{self, At, Content, Item, OPERATORS, Problem};
 use crate::document::{Document, Object};
@@ -102,10 +103,6 @@ impl Read {
     }
 }
 
-fn name(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(bytes).into_owned()
-}
-
 /// Every content stream can be read to its end: its filters decode, and tier 6 meets no damage.
 pub(crate) fn damaged(doc: &Document, _: &Settings) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -167,7 +164,7 @@ pub(super) fn operator(doc: &Document, _: &Settings) -> Vec<Finding> {
     for read in contents(doc) {
         for (at, problem) in &read.content.problems {
             if let Problem::UnknownOperator(word) = problem {
-                let message = format!("the operator {} is not defined and is not inside BX/EX", name(word));
+                let message = format!("the operator {} is not defined and is not inside BX/EX", text(word));
                 out.push(read.finding(CONTENT_OPERATOR, *at, message, "7.8.2"));
             }
         }
@@ -201,7 +198,7 @@ pub(super) fn known_operators(doc: &Document, _: &Settings) -> Vec<Finding> {
             if let Item::Op(op) = item
                 && !OPERATORS.contains(&op.name.as_slice())
             {
-                let message = format!("the operator {} is not in the PDF 1.6 Reference", name(&op.name));
+                let message = format!("the operator {} is not in the PDF 1.6 Reference", text(&op.name));
                 out.push(read.finding(X4_CONTENT_KNOWN_OPERATORS, op.at, message, "6.19"));
             }
         }
@@ -235,7 +232,7 @@ fn intent(value: Option<&Object>, place: &str, located: Vec<Location>) -> Option
     let known = value.name().is_some_and(|n| INTENTS.contains(&n));
     let message = value.name().map_or_else(
         || format!("{place} is not a name"),
-        |n| format!("{place} is /{}, not one of the four rendering intents", name(n)),
+        |n| format!("{place} is /{}, not one of the four rendering intents", text(n)),
     );
     (!known).then(|| Finding::new(X4_INTENT_KNOWN_VALUES, message).citing("6.23").at(located))
 }

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Messages write numbers and quoted names the Rust way, no longer as Python did: `expected "FOGRA39"`, not
+  `expected 'FOGRA39'`; a measured value in full (`297.0011`), not to six digits. Page sizes in `page-size` are given
+  to 0.1 mm.
+- `proof_pdf.core.verify_files` runs one `proof-pdf verify` over all the files, so its exemption globs and
+  `core.expand_targets`'s exclude globs match as the command's do (`*` may cross a `/`). Its default `jobs` is 4, as
+  the command's.
+- The Python commands' config tables are read by the same code as `verify`'s; an unknown table's error lists every
+  command.
+
+### Removed
+
+- `proof_pdf.load_profile`'s `command` argument, which took only `"verify"`.
+- The hidden `preview --gs`, `preview --timeout` and `extract --gs` options, ignored since previews stopped using
+  Ghostscript. The same keys in a config file are now an error, like any unknown key.
+- `proof_pdf.preview.preview_file` and `proof_pdf.inventory.inspect_file`, the async wrappers: call `render_pdf` and
+  `inspect_pdf`.
+- `proof_pdf.models.mm_to_pt` and `PageGeometry.bleeds_mm`, which nothing used.
+
 ## [0.5.0] - 2026-11-27
 
 ### Changed

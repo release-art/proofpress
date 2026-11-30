@@ -53,17 +53,9 @@ fn integer(doc: &Document, dict: &Dict, key: &[u8]) -> Option<i64> {
     dict.get(key).and_then(|v| doc.resolve(v)).and_then(Object::integer)
 }
 
-#[expect(clippy::cast_precision_loss, reason = "a /Decode value, far below 2^53")]
 fn numbers(doc: &Document, object: Option<&Object>) -> Option<Vec<f64>> {
     let items = doc.resolve(object?)?.array()?;
-    items
-        .iter()
-        .map(|v| match doc.resolve(v)?.value {
-            Value::Integer(i) => Some(i as f64),
-            Value::Real(r) => Some(r),
-            _ => None,
-        })
-        .collect()
+    items.iter().map(|v| doc.number(v)).collect()
 }
 
 /// CCITT fax data behind a little-endian TIFF header, as pikepdf writes it: the fax parameters from the
@@ -306,11 +298,6 @@ fn space(doc: &Document, dict: &Dict) -> Result<Space, Failure> {
     kind(doc, object).map(Space::Device)
 }
 
-/// Python's `round()`: to the nearest integer, ties to even.
-fn round_even(x: f64) -> f64 {
-    x.round_ties_even()
-}
-
 /// `dict`'s image as decoded samples, from its decoded stream `data`.
 #[expect(
     clippy::cast_possible_truncation,
@@ -427,7 +414,7 @@ fn decode_array(doc: &Document, dict: &Dict, kind: Kind, wide: bool, samples: &m
             std::array::from_fn(|p| {
                 let (low, high) = (d.first().copied().unwrap_or(0.0), d.get(1).copied().unwrap_or(1.0));
                 let x = (low + (f64::from(p as u8) / 255.0) * (high - low)).clamp(0.0, 1.0);
-                round_even(x * 255.0) as u8
+                (x * 255.0).round_ties_even() as u8
             })
         })
         .collect();

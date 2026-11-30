@@ -2,20 +2,14 @@
 //! chapter 6 and ISO/IEC 14496-22 4.5): which tables it has and where, and the number of encoding subtables in its
 //! `cmap`. Nothing else of the program is read.
 
+use read_fonts::FontRef;
+use read_fonts::types::Tag;
+
 /// The bytes of the table `tag` in the font program `data`, `None` when `data` is not a font program or has no such
 /// table, or the table runs past the end.
 pub(crate) fn table(data: &[u8], tag: [u8; 4]) -> Option<&[u8]> {
-    let [_, _, _, _, high, low, ..] = *data else {
-        return None;
-    };
-    (0..usize::from(u16::from_be_bytes([high, low]))).find_map(|i| {
-        let [t0, t1, t2, t3, _, _, _, _, o0, o1, o2, o3, l0, l1, l2, l3, ..] = *data.get(12 + 16 * i..)? else {
-            return None;
-        };
-        let offset = u32::from_be_bytes([o0, o1, o2, o3]) as usize;
-        let length = u32::from_be_bytes([l0, l1, l2, l3]) as usize;
-        ([t0, t1, t2, t3] == tag).then(|| data.get(offset..offset + length))?
-    })
+    let font = FontRef::new(data).ok()?;
+    font.table_data(Tag::new(&tag)).map(|t| t.as_bytes())
 }
 
 /// How many encoding subtables the program's `cmap` table lists (its `numTables`), `None` without a readable `cmap`.

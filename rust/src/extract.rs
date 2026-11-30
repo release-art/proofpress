@@ -18,6 +18,7 @@ use serde::Serialize;
 use crate::checks::Settings;
 use crate::checks::contents;
 use crate::checks::contrast::describe;
+use crate::checks::modes::reachable;
 use crate::checks::painted::page_of;
 use crate::common::family::{self, Family};
 use crate::common::function;
@@ -242,7 +243,7 @@ pub fn recover(bytes: &[u8], images: bool, vector: bool) -> Result<Recovered, St
     }
     out.facts.interactive = interactive::collect(&doc, &mut out);
     let mut fonts = BTreeSet::new();
-    reachable(&doc, |num, object| {
+    for (num, object) in reachable(&doc) {
         if images
             && let Some(num) = num
             && let Some(dict) = doc.stream_dict(num)
@@ -266,10 +267,10 @@ pub fn recover(bytes: &[u8], images: bool, vector: bool) -> Result<Recovered, St
             {
                 profile_of(&doc, profile, "colour space", &mut out);
             }
-            return;
+            continue;
         };
         if dict.get(b"Type").and_then(Object::name) != Some(b"FontDescriptor") {
-            return;
+            continue;
         }
         for key in FONT_FILES {
             let Some(program) = dict.get(key) else { continue };
@@ -295,7 +296,7 @@ pub fn recover(bytes: &[u8], images: bool, vector: bool) -> Result<Recovered, St
                 descriptor: descriptor(&doc, dict),
             });
         }
-    });
+    }
     Ok(out)
 }
 
@@ -321,7 +322,7 @@ fn spot_colour(doc: &Document, object: &Object) -> Option<SpotColour> {
         Family::Other => space_label(doc, alternate),
     };
     let alternate = function::evaluate(doc, transform, &vec![1.0; names.len()])
-        .map(|values| values.into_iter().map(|v| vector::round(v, 4)).collect());
+        .map(|values| values.into_iter().map(|v| crate::common::round(v, 4)).collect());
     Some(SpotColour {
         names,
         alternate_space,
@@ -545,7 +546,7 @@ fn profile_of(doc: &Document, object: &Object, role: &'static str, out: &mut Rec
     let components = reference(object)
         .and_then(|num| doc.stream_dict(num))
         .and_then(|d| d.get(b"N"))
-        .and_then(|n| number(doc, n));
+        .and_then(|n| doc.number(n));
     let description = data.as_deref().and_then(icc::description);
     let data = out.blob(data, "an ICC profile");
     out.facts.profiles.push(Profile {
@@ -558,12 +559,12 @@ fn profile_of(doc: &Document, object: &Object, role: &'static str, out: &mut Rec
 }
 
 fn descriptor(doc: &Document, dict: &Dict) -> Descriptor {
-    let num = |key: &[u8]| dict.get(key).and_then(|v| number(doc, v));
+    let num = |key: &[u8]| dict.get(key).and_then(|v| doc.number(v));
     let bbox = dict
         .get(b"FontBBox")
         .and_then(|b| doc.resolve(b))
         .and_then(Object::array)
-        .and_then(|values| values.iter().map(|v| number(doc, v)).collect());
+        .and_then(|values| values.iter().map(|v| doc.number(v)).collect());
     Descriptor {
         flags: num(b"Flags"),
         weight: num(b"FontWeight"),
@@ -576,16 +577,6 @@ fn descriptor(doc: &Document, dict: &Dict) -> Descriptor {
         x_height: num(b"XHeight"),
         stem_v: num(b"StemV"),
         bbox,
-    }
-}
-
-/// `object` as a number.
-#[expect(clippy::cast_precision_loss, reason = "as Python's float() of a PDF integer")]
-fn number(doc: &Document, object: &Object) -> Option<f64> {
-    match doc.resolve(object)?.value {
-        Value::Integer(i) => Some(i as f64),
-        Value::Real(r) => Some(r),
-        _ => None,
     }
 }
 
@@ -646,32 +637,6 @@ fn pdf_str(doc: &Document, object: &Object) -> Option<String> {
         Value::Bool(b) => if *b { "True" } else { "False" }.to_owned(),
         _ => return None,
     })
-}
-
-/// Visit every object reachable from the catalog, depth-first: an indirect object once, a direct one each time it is
-/// met; a dictionary's values in key order (but its `/Parent`), and an array's items, pushed in order and visited last
-/// first.
-fn reachable<'a>(doc: &'a Document, mut visit: impl FnMut(Option<u32>, &'a Object)) {
-    let mut seen = BTreeSet::new();
-    let mut stack: Vec<&Object> = doc.trailer().get(b"Root").into_iter().collect();
-    while let Some(next) = stack.pop() {
-        if let Some(num) = reference(next)
-            && !seen.insert(num)
-        {
-            continue;
-        }
-        let Some(object) = doc.resolve(next) else { continue };
-        visit(reference(next), object);
-        match &object.value {
-            Value::Dict(dict) => {
-                let mut entries: Vec<_> = dict.entries().iter().filter(|(k, _)| k != b"Parent").collect();
-                entries.sort_by(|a, b| a.0.cmp(&b.0));
-                stack.extend(entries.into_iter().map(|(_, v)| v));
-            }
-            Value::Array(items) => stack.extend(items),
-            _ => {}
-        }
-    }
 }
 
 #[cfg(test)]

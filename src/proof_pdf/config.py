@@ -35,9 +35,7 @@ class LoadedConfig:
     path: pathlib.Path | None  # the file that was read; None when none was found
 
 
-def load_profile(
-    path: pathlib.Path | None = None, *, profile: str | None = None, command: str = "verify"
-) -> LoadedConfig:
+def load_profile(path: pathlib.Path | None = None, *, profile: str | None = None) -> LoadedConfig:
     """The settings ``proof-pdf verify`` would use, read from the config file.
 
     *path* defaults to ``PROOF_PDF_CONFIG``, else the nearest ``proof-pdf.toml`` (or ``[tool.proof-pdf]`` in
@@ -46,8 +44,6 @@ def load_profile(
     same rules: raises :class:`ConfigError` for an unreadable file, an unknown key or table, a profile the file lacks,
     or a value the command would reject.
     """
-    if command != "verify":
-        raise ConfigError(f"only the verify command makes a profile, not {command!r}")
     path = path or (pathlib.Path(env) if (env := os.environ.get("PROOF_PDF_CONFIG")) else None)
     profile = profile or os.environ.get("PROOF_PDF_PROFILE") or None
     path = path or _config.find_config(pathlib.Path.cwd())

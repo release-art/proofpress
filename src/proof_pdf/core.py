@@ -9,16 +9,14 @@ or the file could not be read, is a failure, not a silent pass.
 import asyncio
 import collections.abc
 import json
-import os
 import pathlib
-import re
 import shutil
 
 from ._internal import _core
 from .models import FileReport, Finding, Profile, Severity
 
-# Each file may fan out to veraPDF (a JVM) and Ghostscript, so a handful in flight is plenty.
-DEFAULT_JOBS = min(4, os.cpu_count() or 1)
+# Each file may fan out to veraPDF (a JVM) and Ghostscript, so a handful in flight is plenty; ``verify``'s default.
+DEFAULT_JOBS = 4
 
 
 async def verify_file(
@@ -34,14 +32,34 @@ async def verify_file(
     The core runs in a worker thread with the GIL released, so the event loop stays free throughout. A profile the
     command refuses raises :class:`ValueError`.
     """
-    argv = ["proof-pdf", "--no-config", "verify", str(path), "--json", "--verapdf", verapdf_bin, "--gs", gs_bin]
-    argv += arguments(profile)
+    [report] = await _run([path], profile, [], verapdf_bin=verapdf_bin, gs_bin=gs_bin, timeout=timeout)
+    return report
+
+
+async def _run(
+    paths: list[pathlib.Path],
+    profile: Profile,
+    extra: list[str],
+    *,
+    verapdf_bin: str,
+    gs_bin: str,
+    timeout: float | None,
+) -> list[FileReport]:
+    """``proof-pdf verify`` on *paths* with *profile* and the *extra* options, one report per path, in order."""
+    argv = ["proof-pdf", "--no-config", "verify", *map(str, paths), "--json", "--verapdf", verapdf_bin, "--gs", gs_bin]
+    argv += arguments(profile) + extra
     if timeout is not None:
         argv += ["--timeout", repr(float(timeout))]
     code, out, err = await asyncio.to_thread(_core.run, argv)
     if code == 64:
         raise ValueError(err.strip())
-    record = json.loads(out)[0]
+    return [_report(path, record) for path, record in zip(paths, json.loads(out), strict=True)]
+
+
+def _report(path: pathlib.Path, record: dict) -> FileReport:
+    """One file's JSON record as a :class:`FileReport`."""
+    if record["exempt"] is not None:
+        return FileReport(path=path, exempt=record["exempt"])
     findings = [
         Finding(f["check"], Severity.ERROR if f["severity"] == "error" else Severity.WARN, f["message"], f["page"])
         for f in record.get("findings", [])
@@ -117,57 +135,6 @@ def missing_tools(profile: Profile, *, verapdf_bin: str = "verapdf", gs_bin: str
     return [binary for binary, wanted in needed if wanted and shutil.which(binary) is None]
 
 
-def exemption(path: pathlib.PurePath, exemptions: collections.abc.Mapping[str, str]) -> str | None:
-    """The reason *path* was declared exempt, or ``None``.
-
-    Each key is a glob matched against the path from any directory level, so
-    ``*_preview.pdf`` and ``res/**`` work without spelling out the whole path
-    (:meth:`pathlib.PurePath.full_match`). The first matching glob wins.
-    """
-    for glob, reason in exemptions.items():
-        if _full_match(path, glob) or _full_match(path, f"**/{glob}"):
-            return reason
-    return None
-
-
-def _full_match(path: pathlib.PurePath, glob: str) -> bool:
-    """:meth:`pathlib.PurePath.full_match` (Python 3.13) for 3.11 and 3.12.
-
-    ``**`` as a whole segment spans any number of segments, ``*`` and ``?`` stay within one, ``[...]`` is a class;
-    case is ignored on Windows, as there.
-    """
-    if os.name == "nt":
-        glob = glob.replace("\\", "/")
-    segments = glob.split("/")
-    regex = ""
-    for i, segment in enumerate(segments):
-        last = i == len(segments) - 1
-        if segment == "**":
-            regex += ".*" if last else "(?:.+/)?"
-        else:
-            regex += _segment_regex(segment) + ("" if last else "/")
-    return re.fullmatch(regex, path.as_posix(), re.IGNORECASE if os.name == "nt" else 0) is not None
-
-
-def _segment_regex(segment: str) -> str:
-    out, i = "", 0
-    while i < len(segment):
-        char = segment[i]
-        close = segment.find("]", i + 2) if char == "[" else -1
-        if char == "*":
-            out += "[^/]*"
-        elif char == "?":
-            out += "[^/]"
-        elif close != -1:
-            body = segment[i + 1 : close].replace("\\", "\\\\")
-            out += "[" + ("^" + body[1:] if body.startswith("!") else body.replace("^", "\\^", 1)) + "]"
-            i = close
-        else:
-            out += re.escape(char)
-        i += 1
-    return out
-
-
 async def verify_files(
     paths: collections.abc.Iterable[pathlib.Path],
     profile: Profile,
@@ -180,43 +147,24 @@ async def verify_files(
 ) -> list[FileReport]:
     """Verify *paths*, at most *jobs* files at a time, and return the reports in input order.
 
-    A path matching an *exemptions* glob is not checked: its report carries the
-    reason and counts as passing. That is a declaration, never inferred from what
-    the file contains, so a file that merely forgot its metadata still fails.
+    A path matching an *exemptions* glob (at any directory level) is not checked: its report carries the reason and
+    counts as passing. That is a declaration, never inferred from what the file contains, so a file that merely forgot
+    its metadata still fails.
     """
-    gate = asyncio.Semaphore(jobs)
-
-    async def one(path: pathlib.Path) -> FileReport:
-        if (reason := exemption(path, exemptions or {})) is not None:
-            return FileReport(path=path, exempt=reason)
-        async with gate:
-            return await verify_file(path, profile, verapdf_bin=verapdf_bin, gs_bin=gs_bin, timeout=timeout)
-
-    return await asyncio.gather(*(one(p) for p in paths))
+    paths = list(paths)
+    if not paths:
+        return []
+    extra = ["--jobs", str(jobs)] + [f"--exempt={glob}={reason}" for glob, reason in (exemptions or {}).items()]
+    return await _run(paths, profile, extra, verapdf_bin=verapdf_bin, gs_bin=gs_bin, timeout=timeout)
 
 
 def expand_targets(
     paths: collections.abc.Iterable[pathlib.Path], exclude: collections.abc.Iterable[str] = ()
 ) -> list[pathlib.Path]:
-    """Resolve the CLI's file-or-directory arguments to a sorted list of PDFs.
+    """Resolve the CLI's file-or-directory arguments to a list of PDFs, as ``proof-pdf verify`` does.
 
-    A directory contributes every PDF under it, recursively, except those whose
-    path relative to that directory matches an *exclude* glob (``**/res/**``,
-    ``*_preview.pdf``; see :meth:`pathlib.PurePath.full_match`). A file named
-    directly is taken as given, even if it is not named ``.pdf`` or matches an
-    exclude.
+    A directory contributes every PDF under it, recursively and sorted, except those whose path relative to that
+    directory matches an *exclude* glob (``**/res/**``, ``*_preview.pdf``). A file named directly is taken as given,
+    even if it is not named ``.pdf`` or matches an exclude. Each path once, first-seen order.
     """
-    patterns = tuple(exclude)
-    targets: list[pathlib.Path] = []
-    for path in paths:
-        if path.is_dir():
-            targets += sorted(
-                p
-                for p in path.glob("**/*.pdf")
-                if p.is_file() and not any(_full_match(p.relative_to(path), g) for g in patterns)
-            )
-        else:
-            targets.append(path)
-    # Preserve first-seen order while dropping the duplicates a caller creates by
-    # naming both a directory and a file inside it.
-    return list(dict.fromkeys(targets))
+    return [pathlib.Path(p) for p in _core.targets([str(p) for p in paths], list(exclude))]

@@ -2,7 +2,7 @@
 //! title and the trapped state live in Info, not XMP, at these levels.
 
 use super::Settings;
-use super::metadata::{XMP, document_xmp};
+use super::metadata::{XMP, document_xmp, non_empty};
 use crate::common::{date, text};
 use crate::document::{Dict, Document, Object, Value};
 use crate::findings::{
@@ -197,10 +197,6 @@ fn require(
 /// X4-Q7's reading: a date there is not empty and parses.
 fn valid_date(text: &str) -> bool {
     date::parse_pdf(text).is_some()
-}
-
-fn non_empty(text: &str) -> bool {
-    !text.trim().is_empty()
 }
 
 /// Info `/CreationDate` is a date.

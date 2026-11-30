@@ -16,6 +16,7 @@ import statistics
 import typing
 
 from ..layout import Cell, Line, Table
+from .vector import _find
 
 # Rules within TOUCH of each other are connected; edges within EDGE_TOL are one edge.
 TOUCH = 1.5
@@ -210,12 +211,6 @@ def _components(rules: typing.Sequence[Rule]) -> list[list[Rule]]:
     order = sorted(range(len(items)), key=lambda i: items[i][0])
     parent = list(range(len(items)))
 
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
     for a, i in enumerate(order):
         xi, yi, wi, hi = items[i]
         for j in order[a + 1 :]:
@@ -223,8 +218,8 @@ def _components(rules: typing.Sequence[Rule]) -> list[list[Rule]]:
             if xj > xi + wi + TOUCH:
                 break
             if yj <= yi + hi + TOUCH and yi <= yj + hj + TOUCH:
-                parent[find(j)] = find(i)
+                parent[_find(parent, j)] = _find(parent, i)
     groups: dict[int, list[Rule]] = {}
     for i, rule in enumerate(items):
-        groups.setdefault(find(i), []).append(rule)
+        groups.setdefault(_find(parent, i), []).append(rule)
     return list(groups.values())

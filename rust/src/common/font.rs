@@ -151,15 +151,6 @@ pub(crate) fn load(doc: &Document, dict: &Dict) -> Font {
     read(doc, dict).unwrap_or_default()
 }
 
-pub(crate) fn number(doc: &Document, object: &Object) -> Option<f64> {
-    match doc.resolve(object)?.value {
-        #[expect(clippy::cast_precision_loss, reason = "font metrics are far below 2^53")]
-        Value::Integer(n) => Some(n as f64),
-        Value::Real(r) => Some(r),
-        _ => None,
-    }
-}
-
 /// A code or CID written as a number, from 0 to 2^32 - 1: a real is truncated.
 fn code(doc: &Document, object: &Object) -> Option<u64> {
     #[expect(
@@ -167,7 +158,7 @@ fn code(doc: &Document, object: &Object) -> Option<u64> {
         clippy::cast_sign_loss,
         reason = "truncation is the reading"
     )]
-    number(doc, object)
+    doc.number(object)
         .filter(|n| (0.0..=f64::from(u32::MAX)).contains(n))
         .map(|n| n as u64)
 }
@@ -176,7 +167,7 @@ fn code(doc: &Document, object: &Object) -> Option<u64> {
 fn number_or(doc: &Document, dict: Option<&Dict>, key: &[u8], default: f64) -> Option<f64> {
     match dict.and_then(|d| d.get(key)) {
         None => Some(default),
-        Some(value) => number(doc, value),
+        Some(value) => doc.number(value),
     }
 }
 
@@ -393,7 +384,7 @@ fn read(doc: &Document, font: &Dict) -> Option<Font> {
         });
     }
     let scale = match font.get(b"FontMatrix") {
-        Some(matrix) => number(doc, doc.resolve(matrix)?.array()?.first()?)? * 1000.0,
+        Some(matrix) => doc.number(doc.resolve(matrix)?.array()?.first()?)? * 1000.0,
         None => 1.0,
     };
     let first = match font.get(b"FirstChar") {
@@ -406,7 +397,7 @@ fn read(doc: &Document, font: &Dict) -> Option<Font> {
     };
     let mut widths = Vec::new();
     for (code, width) in (first..).zip(listed) {
-        widths.push((code, code, number(doc, width)? * scale));
+        widths.push((code, code, doc.number(width)? * scale));
     }
     let missing = number_or(doc, descriptor, b"MissingWidth", 0.0)?;
     let default_width = if missing != 0.0 {
@@ -477,12 +468,12 @@ fn cid_widths(doc: &Document, w: Option<&Object>) -> Option<Vec<(u64, u64, f64)>
         let first = code(doc, first)?;
         if let Some(list) = doc.resolve(next)?.array() {
             for (cid, width) in (first..).zip(list) {
-                out.push((cid, cid, number(doc, width)?));
+                out.push((cid, cid, doc.number(width)?));
             }
             rest = tail;
         } else {
             let [width, tail @ ..] = tail else { return None };
-            out.push((first, code(doc, next)?, number(doc, width)?));
+            out.push((first, code(doc, next)?, doc.number(width)?));
             rest = tail;
         }
     }

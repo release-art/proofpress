@@ -78,7 +78,3 @@ class TestRenderPdf:
     def test_a_page_too_large_for_the_resolution_raises(self, make_pdf, tmp_path):
         with pytest.raises(ValueError, match="65,535 pixels"):
             preview.render_pdf(make_pdf(), tmp_path, dpi=100_000, guides=False, safe_mm=None)
-
-    async def test_the_async_wrapper_matches(self, make_pdf, tmp_path):
-        pngs = await preview.preview_file(make_pdf(), tmp_path, dpi=72, guides=True, safe_mm=None)
-        assert [p.name for p in pngs] == ["test-p1.png"]

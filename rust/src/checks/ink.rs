@@ -5,13 +5,12 @@
 //! Each reads the paints of the page, its forms included, but not the cells of tiling patterns, as the colours and
 //! overprint the print checks have always read: the overprint flag is `OP` or `op`, whichever was set last.
 
-use std::collections::BTreeMap;
-
 use super::Settings;
+use super::modes::{Paint, pages};
 use crate::common::family::Family;
 use crate::document::Document;
 use crate::findings::{Check, Finding, K_ONLY_TEXT, Location, OVERPRINT, RICH_BLACK, WHITE_OVERPRINT};
-use crate::graphics::{self, Event, Fill, Ink, Kind, Use};
+use crate::graphics::{self, Fill, Kind};
 
 /// An ink amount this close to zero is none, and this close to one is solid.
 const EPSILON: f64 = 0.01;
@@ -19,34 +18,13 @@ const EPSILON: f64 = 0.01;
 const RICH_K_MIN: f64 = 0.5;
 const RICH_OTHER_MIN: f64 = 0.3;
 
-/// A paint: its kind, colour space uses and ink.
-type Painted = (Kind, Vec<Use>, Ink);
-
-/// Each page's paints, outside pattern cells, by page number.
-fn paints(doc: &Document) -> BTreeMap<u32, Vec<Painted>> {
-    let mut pages: BTreeMap<u32, Vec<_>> = BTreeMap::new();
-    for event in graphics::walk(doc) {
-        if let Event::Paint {
-            kind,
-            uses,
-            ink,
-            frames,
-            ..
-        } = event
-            && !ink.cell
-            && let Some(Location::Page(page)) = frames.first()
-        {
-            pages.entry(*page).or_default().push((kind, uses, *ink));
-        }
-    }
-    pages
-}
-
 /// One finding per page whose paints `judge` has something to say about.
-fn per_page(doc: &Document, check: &'static Check, judge: &dyn Fn(&[Painted]) -> Option<String>) -> Vec<Finding> {
-    paints(doc)
+fn per_page(doc: &Document, check: &'static Check, judge: &dyn Fn(&[Paint]) -> Option<String>) -> Vec<Finding> {
+    // Paints on no page (page 0) have nowhere to be reported.
+    pages(doc)
         .into_iter()
-        .filter_map(|(page, paints)| Some(Finding::new(check, judge(&paints)?).at(vec![Location::Page(page)])))
+        .filter(|(page, _)| *page != 0)
+        .filter_map(|(page, paints)| Some(Finding::new(check, judge(&paints.paints)?).at(vec![Location::Page(page)])))
         .collect()
 }
 
@@ -123,7 +101,7 @@ pub(super) fn overprint(doc: &Document, _: &Settings) -> Vec<Finding> {
     per_page(doc, OVERPRINT, &|paints| {
         paints
             .iter()
-            .any(|(kind, _, ink)| ink.overprint && !(matches!(kind, Kind::Text(_)) && is_full_k(&ink.fill)))
+            .any(|(kind, _, ink, _)| ink.overprint && !(matches!(kind, Kind::Text(_)) && is_full_k(&ink.fill)))
             .then(|| "overprint is set on something other than black text; check it is intended".to_owned())
     })
 }
@@ -133,7 +111,7 @@ pub(super) fn white_overprint(doc: &Document, _: &Settings) -> Vec<Finding> {
     per_page(doc, WHITE_OVERPRINT, &|paints| {
         let whites = paints
             .iter()
-            .filter(|(kind, _, ink)| {
+            .filter(|(kind, _, ink, _)| {
                 let shape = matches!(kind, Kind::Text(_) | Kind::Path { filled: true, .. });
                 ink.overprint && is_white(&ink.fill) && shape
             })
@@ -150,12 +128,12 @@ pub(super) fn rich_black(doc: &Document, settings: &Settings) -> Vec<Finding> {
     per_page(doc, RICH_BLACK, &|paints| {
         let smallest = paints
             .iter()
-            .filter(|(kind, uses, ink)| {
+            .filter(|(kind, uses, ink, _)| {
                 matches!(kind, Kind::Text(_))
                     && graphics::colours(*kind, uses, ink).into_iter().any(is_rich_black)
                     && ink.size <= small
             })
-            .map(|(_, _, ink)| ink.size)
+            .map(|(_, _, ink, _)| ink.size)
             .reduce(f64::min)?;
         Some(format!(
             "text as small as {smallest:.1}pt is set in rich black and will blur if the plates mis-register; use K only"
@@ -168,8 +146,8 @@ pub(super) fn k_only_text(doc: &Document, _: &Settings) -> Vec<Finding> {
     per_page(doc, K_ONLY_TEXT, &|paints| {
         let bad: Vec<&Fill> = paints
             .iter()
-            .filter(|(kind, _, _)| matches!(kind, Kind::Text(_)))
-            .flat_map(|(kind, uses, ink)| graphics::colours(*kind, uses, ink))
+            .filter(|(kind, ..)| matches!(kind, Kind::Text(_)))
+            .flat_map(|(kind, uses, ink, _)| graphics::colours(*kind, uses, ink))
             .filter(|fill| !is_k_only(fill))
             .collect();
         let first = bad.first()?;

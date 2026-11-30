@@ -9,14 +9,12 @@
 use std::collections::BTreeMap;
 
 use super::Settings;
-use super::page::{media_box, own_box};
+use super::modes::on_page;
+use super::page::{media_box, mm_to_pt, own_box, pt_to_mm};
 use super::painted::page_of;
-use crate::common::pyfmt::g;
 use crate::common::rect::Rect;
 use crate::document::Document;
-use crate::findings::{
-    Check, FONT_EMBEDDED, FONT_TYPE3, Finding, HAIRLINE, Location, MISSING_GLYPH, SAFE_AREA, Severity, TEXT_SIZE,
-};
+use crate::findings::{FONT_EMBEDDED, FONT_TYPE3, Finding, HAIRLINE, MISSING_GLYPH, SAFE_AREA, TEXT_SIZE};
 use crate::graphics::{self, Event, Ink, Kind};
 
 /// A run within this many points of the safe area's edge is inside it.
@@ -46,17 +44,6 @@ fn runs(paints: &[(Kind, Option<Rect>, Ink)]) -> impl Iterator<Item = &(Kind, Op
     paints
         .iter()
         .filter(|(kind, _, ink)| matches!(kind, Kind::Text(_)) && ink.glyphs > 0)
-}
-
-fn on_page(check: &'static Check, page: u32, message: String) -> Finding {
-    Finding::new(check, message).at(vec![Location::Page(page)])
-}
-
-fn warning(finding: Finding) -> Finding {
-    Finding {
-        severity: Severity::Warning,
-        ..finding
-    }
 }
 
 /// Characters a font has no glyph for, shown with `.notdef`, by font name.
@@ -155,7 +142,7 @@ pub(super) fn text_size(doc: &Document, settings: &Settings) -> Vec<Finding> {
         if let Some(smallest) = sizes.iter().copied().reduce(f64::min) {
             let message = format!(
                 "text as small as {smallest:.1}pt is below the {}pt minimum ({} run(s))",
-                g(floor),
+                floor,
                 sizes.len()
             );
             out.push(on_page(TEXT_SIZE, page, message));
@@ -184,7 +171,7 @@ pub(super) fn hairline(doc: &Document, settings: &Settings) -> Vec<Finding> {
             };
             let message = format!(
                 "lines as thin as {label} are below the {}pt minimum ({} stroke(s))",
-                g(floor),
+                floor,
                 widths.len()
             );
             out.push(on_page(HAIRLINE, page, message));
@@ -199,7 +186,7 @@ pub(super) fn safe_area(doc: &Document, settings: &Settings) -> Vec<Finding> {
     let Some(margin) = settings.params.safe_mm else {
         return Vec::new();
     };
-    let inset = margin / 25.4 * 72.0;
+    let inset = mm_to_pt(margin);
     let mut found = paints(doc);
     let mut out = Vec::new();
     for (i, page) in doc.pages().iter().enumerate() {
@@ -231,11 +218,11 @@ pub(super) fn safe_area(doc: &Document, settings: &Settings) -> Vec<Finding> {
         let message = format!(
             "{} text run(s) reach outside the {}mm safe area, by up to {:.1}mm{estimated}",
             outside.len(),
-            g(margin),
-            worst / 72.0 * 25.4
+            margin,
+            pt_to_mm(worst)
         );
         let finding = on_page(SAFE_AREA, number, message);
-        out.push(if measured { finding } else { warning(finding) });
+        out.push(if measured { finding } else { finding.warning() });
     }
     out
 }
@@ -246,6 +233,7 @@ mod tests {
     use crate::checks::Params;
     use crate::checks::test_doc::paged;
     use crate::findings::Level;
+    use crate::findings::Severity;
 
     fn found(pages: &[(&str, &str)], params: Params) -> Vec<(Severity, Option<u32>, String)> {
         let fonts = "/Resources << /Font << /H << /Subtype /Type1 /BaseFont /Helvetica >> /E << /Subtype /TrueType /BaseFont /ABCDEF+Nunito \

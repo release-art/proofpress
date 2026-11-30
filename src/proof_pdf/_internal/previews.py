@@ -1,18 +1,19 @@
 """A browsable review page for what ``extract`` recovered: ``previews/index.html`` and the pictures it shows.
 
-Each page is rendered with Ghostscript and overlaid with a clickable box for every recovered image, piece of vector
+Each page is rendered by the Rust core and overlaid with a clickable box for every recovered image, piece of vector
 artwork and text line, so it is clear where an asset came from; layers toggle on and off. Below are thumbnails of the
 images and vector pieces (a vector PDF cannot be shown in an ``<img>``, so each is rendered to a small PNG), then the
 fonts, colour profiles and notes. Everything is relative to the output directory and needs no server.
 """
 
-import asyncio
+import concurrent.futures
 import html
 import json
 import logging
 import pathlib
 import typing
 
+from .. import preview
 from . import _core
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ for (const page of document.querySelectorAll('.page'))
 """.strip()
 
 
-async def build(
+def build(
     document: dict[str, typing.Any],
     pdf_path: pathlib.Path,
     images: dict[str, int],
@@ -74,17 +75,15 @@ async def build(
     :class:`proof_pdf.preview.UnreadablePdfError` when the pages cannot be rendered; a thumbnail that cannot be made is
     a problem in the list, and the page still builds without it.
     """
-    from .. import preview  # noqa: PLC0415 -- preview imports from _internal; a module-level import would be a cycle
-
     folder = out_dir / "previews"
-    pages = await preview.preview_file(pdf_path, folder, dpi=dpi, guides=False, safe_mm=None)
+    pages = preview.render_pdf(pdf_path, folder, dpi=dpi, guides=False, safe_mm=None)
     problems: list[str] = []
-    thumbs = await _thumbnails(document["assets"], pdf_path.read_bytes(), images, out_dir, folder, problems)
+    thumbs = _thumbnails(document["assets"], pdf_path.read_bytes(), images, out_dir, folder, problems)
     (folder / "index.html").write_text(_page(document, [p.name for p in pages], thumbs), encoding="utf-8")
     return "previews/index.html", problems
 
 
-async def _thumbnails(  # noqa: PLR0913 -- the assets, where they came from and where they go
+def _thumbnails(  # noqa: PLR0913 -- the assets, where they came from and where they go
     assets: list[dict],
     data: bytes,
     images: dict[str, int],
@@ -97,31 +96,31 @@ async def _thumbnails(  # noqa: PLR0913 -- the assets, where they came from and 
     An image is drawn alone on a page no larger than a thumbnail, then rendered, so it looks as it does on the page:
     its decode array, colour space, mask and all."""
     found: dict[int, str] = {}
-    slots = asyncio.Semaphore(_JOBS)
     placed = [a for a in assets if a["kind"] == "image" and a["file"] in images]
     try:
-        pdfs = await asyncio.to_thread(_image_pdfs, data, images, placed)
+        pdfs = _image_pdfs(data, images, placed)
         alone = dict(zip((a["file"] for a in placed), pdfs, strict=True))
     except (ValueError, _core.UnreadablePdfError) as exc:
         problems.append(f"preview of the images: {exc}")
         alone = {}
 
-    async def one(index: int, asset: dict) -> None:
+    def one(index: int, asset: dict) -> None:
         source = out_dir / asset["file"]
         target = folder / asset["kind"] / f"{source.stem}.png"
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
-            async with slots:
-                if asset["kind"] == "image":
-                    await asyncio.to_thread(_image_thumbnail, alone[asset["file"]], target)
-                else:
-                    await asyncio.to_thread(_vector_thumbnail, source, target, asset["placements"][0])
+            if asset["kind"] == "image":
+                _image_thumbnail(alone[asset["file"]], target)
+            else:
+                _vector_thumbnail(source, target, asset["placements"][0])
         except (OSError, ValueError, KeyError, _core.UnreadablePdfError) as exc:
             problems.append(f"preview of {asset['file']}: {exc}")
             return
         found[index] = f"{asset['kind']}/{target.name}"
 
-    await asyncio.gather(*(one(i, a) for i, a in enumerate(assets) if a["kind"] in ("image", "vector")))
+    jobs = [(i, a) for i, a in enumerate(assets) if a["kind"] in ("image", "vector")]
+    with concurrent.futures.ThreadPoolExecutor(_JOBS) as pool:
+        list(pool.map(lambda job: one(*job), jobs))
     return found
 
 

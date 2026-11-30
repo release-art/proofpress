@@ -5,9 +5,9 @@
 //! A panic outside any check exits 70 (`EX_SOFTWARE`); each check's own panics are findings.
 
 mod args;
-mod config;
+pub(crate) mod config;
 mod output;
-mod run;
+pub(crate) mod run;
 mod tools;
 
 use std::ffi::OsString;

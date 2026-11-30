@@ -14,7 +14,6 @@ height and rotation so a caller can flip them. Text is read through ``/ToUnicode
 font without one falls back to Latin-1 (simple fonts) or no text (composite fonts), and word gaps are a heuristic.
 """
 
-import asyncio
 import collections
 import collections.abc
 import dataclasses
@@ -34,7 +33,7 @@ from ._internal import (
     xmp,
 )
 from ._internal.previews import build as build_previews
-from ._internal.vector import INVISIBLE, Group, Label, Shape, artwork
+from ._internal.vector import INVISIBLE, Group, Label, Shape, _union, artwork
 from .inventory import inspect_pdf
 from .layout import Figure, Layout, Line, Table, analyse
 
@@ -230,9 +229,7 @@ def extract_pdf(
     if previews:
         shutil.rmtree(out_dir / "previews", ignore_errors=True)  # ours, and stale pages would be listed as current
         images = {asset.file: key[1] for key, asset in recovered.by_key.items() if key[0] == "image"}
-        result.previews, problems = asyncio.run(
-            build_previews(result.to_dict(), path, images, out_dir, dpi=preview_dpi)
-        )
+        result.previews, problems = build_previews(result.to_dict(), path, images, out_dir, dpi=preview_dpi)
         failures += problems
     (out_dir / "document.json").write_text(json.dumps(result.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
     return result
@@ -243,10 +240,10 @@ class _Recovery:
         self,
         out_dir: pathlib.Path,
         failures: list[str],
-        vector_text: bool = True,
-        tagged: tagged_reader.Tagged | None = None,
-        core: "_CoreFacts | None" = None,
-        data: bytes = b"",
+        vector_text: bool,
+        tagged: tagged_reader.Tagged | None,
+        core: "_CoreFacts",
+        data: bytes,
     ) -> None:
         self.out, self.failures = out_dir, failures
         self.vector_text = vector_text
@@ -261,12 +258,12 @@ class _Recovery:
         self._masks: set[int] = set()  # soft masks' object numbers, saved beside the image they belong to
         self.core = core
         self.data = data
-        self._images = {image["num"]: image for image in core.facts["images"]} if core else {}
+        self._images = {image["num"]: image for image in core.facts["images"]}
         self._paints: dict[int, list[dict[str, typing.Any]]] = {}
-        for index, paint in enumerate(core.facts["paints"] if core else []):
+        for index, paint in enumerate(core.facts["paints"]):
             self._paints.setdefault(paint["page"], []).append({**paint, "index": index})
         self._shapes: dict[int, list[Shape]] = {}
-        for shape in core.facts["shapes"] if core else []:
+        for shape in core.facts["shapes"]:
             self._shapes.setdefault(shape["page"], []).append(
                 Shape(
                     tuple((op, tuple(operands)) for op, operands in shape["path"]),
@@ -279,7 +276,7 @@ class _Recovery:
                     shape["stroke"],
                 )
             )
-        self._spot_inks: dict[str, list[str]] = core.facts["spot_inks"] if core else {}
+        self._spot_inks: dict[str, list[str]] = core.facts["spot_inks"]
         self._font_pages: dict[str, set[int]] = {}
 
     def page(
@@ -390,8 +387,8 @@ class _Recovery:
     def _write_image(self, number: int, num: int, serial: int) -> Asset | None:
         """Write the image the core wrote out as object *num*, and its soft mask beside it."""
         image = self._images.get(num)
-        data = self.core.blob(image["data"]) if image and self.core else "it cannot be read"
-        if isinstance(data, str) or image is None or self.core is None:
+        data = self.core.blob(image["data"]) if image else "it cannot be read"
+        if isinstance(data, str) or image is None:
             self.failures.append(f"page {number}: image {serial}: {data}")
             return None
         stem = self.out / "images" / f"{f'p{number:03d}' if number else 'unplaced'}-im{serial}"
@@ -671,13 +668,6 @@ def _descriptor_facts(descriptor: dict[str, typing.Any], name: str) -> dict[str,
     return {k: v for k, v in facts.items() if v is not None}
 
 
-def _number(value: typing.Any) -> float | None:
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def _metadata(core: "_CoreFacts", out_dir: pathlib.Path, failures: list[str]) -> dict[str, typing.Any]:
     """The document info, and the XMP packet both saved as ``xmp.xml`` and decoded (long values, such as embedded
     thumbnails, are left in the file and named in the data)."""
@@ -691,7 +681,7 @@ def _metadata(core: "_CoreFacts", out_dir: pathlib.Path, failures: list[str]) ->
             (out_dir / "xmp.xml").write_bytes(data)
             saved = "xmp.xml"
             decoded = _elide(xmp.parse(data))
-        except (*_ERRORS, ValueError) as exc:
+        except _ERRORS as exc:
             failures.append(f"XMP metadata: {exc}")
     return {"pdf_version": core.facts["pdf_version"], "info": core.facts["info"], "xmp": decoded, "xmp_file": saved}
 
@@ -783,14 +773,10 @@ def _structure(
             "lang": element.lang,
             "attributes": element.attrs or None,
             "text": " ".join(text) if text else None,
-            "box": list(_union_boxes(boxes[element.id])) if boxes[element.id] else None,
+            "box": list(_union(boxes[element.id])) if boxes[element.id] else None,
         }
         out.append({k: v for k, v in record.items() if v is not None})
     return {"tagged": tagged.marked, "language": tagged.language, "role_map": tagged.role_map, "elements": out}
-
-
-def _union_boxes(rects: list[tuple[float, float, float, float]]) -> tuple[float, float, float, float]:
-    return (min(r[0] for r in rects), min(r[1] for r in rects), max(r[2] for r in rects), max(r[3] for r in rects))
 
 
 def _tables(lines: list[Line], boxes: list[Box], pages: list[dict[str, typing.Any]]) -> list[Table]:

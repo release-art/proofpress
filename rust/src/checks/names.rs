@@ -12,7 +12,7 @@ use super::Settings;
 use super::contents::contents;
 use crate::content::Item;
 use crate::document::{Buffer, Document, Object, Value};
-use crate::findings::{Finding, Location, Severity, X4_NAMES_OTHER_RECOMMENDED};
+use crate::findings::{Finding, Location, X4_NAMES_OTHER_RECOMMENDED};
 
 /// Why a name falls short, given its decoded bytes and, when kept, its raw spelling.
 fn fault(bytes: &[u8], raw: Option<&[u8]>) -> Option<&'static str> {
@@ -108,10 +108,12 @@ fn finding(found: &[String], at: Vec<Location>) -> Option<Finding> {
         "{} name(s) are not UTF-8 with #xx escapes as recommended; the first {first}",
         found.len()
     );
-    Some(Finding {
-        severity: Severity::Warning,
-        ..Finding::new(X4_NAMES_OTHER_RECOMMENDED, message).citing("6.6").at(at)
-    })
+    Some(
+        Finding::new(X4_NAMES_OTHER_RECOMMENDED, message)
+            .citing("6.6")
+            .at(at)
+            .warning(),
+    )
 }
 
 pub(super) fn other_recommended(doc: &Document, _: &Settings) -> Vec<Finding> {
@@ -157,6 +159,7 @@ mod tests {
     use super::*;
     use crate::checks::test_doc::paged;
     use crate::findings::Level;
+    use crate::findings::Severity;
 
     #[test]
     fn other_names_are_utf8_and_escaped() {

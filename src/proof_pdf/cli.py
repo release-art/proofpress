@@ -10,7 +10,6 @@ The commands take paths only, so a file a printer sends back can be checked
 the same way a freshly built one is.
 """
 
-import asyncio
 import collections
 import dataclasses
 import importlib.metadata
@@ -30,7 +29,6 @@ from ._internal import (
 )
 from .models import (
     FileReport,
-    Finding,
     Severity,
 )
 
@@ -105,21 +103,6 @@ ExcludeOpt = typing.Annotated[
     typer.Option("--exclude", help="Glob, relative to a directory argument, of PDFs to skip. Repeatable."),
 ]
 QuietOpt = typing.Annotated[bool, typer.Option("--quiet", help="Print nothing; report by exit code only (for CI).")]
-# Previews no longer run Ghostscript; the options stay, hidden, so existing commands and config files keep working.
-UnusedGsOpt = typing.Annotated[
-    str | None, typer.Option("--gs", hidden=True, help="Not used: previews are rendered in-process.")
-]
-UnusedTimeoutOpt = typing.Annotated[
-    float | None,
-    typer.Option("--timeout", hidden=True, help="Not used: previews are rendered in-process."),
-]
-
-
-def _warn_ignored(**given: object) -> None:
-    """One stderr line naming the ignored options that were set, on the command line or in the config file."""
-    if flags := [f"--{flag}" for flag, value in given.items() if value is not None]:
-        verb = "is" if len(flags) == 1 else "are"
-        typer.echo(f"warning: {' and '.join(flags)} {verb} ignored: previews no longer use Ghostscript", err=True)
 
 
 @pdf_app.command(
@@ -168,7 +151,7 @@ def inspect_cmd(
     records: list[dict] = []
     for target in targets:
         try:
-            facts = asyncio.run(inventory.inspect_file(target, proof_profile=proof_profile, with_contrast=contrast))
+            facts = inventory.inspect_pdf(target, proof_profile=proof_profile, with_contrast=contrast)
         except inventory.UnreadablePdfError as exc:
             typer.secho(f"FAIL -- cannot open {_rel(target)}: {exc}", fg=typer.colors.RED, err=True)
             failed = True
@@ -218,11 +201,9 @@ def extract_cmd(
     preview_dpi: typing.Annotated[
         int, typer.Option("--preview-dpi", help="Resolution of the page renders in the review page.")
     ] = extract.DEFAULT_PREVIEW_DPI,
-    gs_bin: UnusedGsOpt = None,
     quiet: QuietOpt = False,
 ) -> None:
     """Recover images, fonts, ICC profiles and vector artwork from each PDF, with a document.json saying where."""
-    _warn_ignored(gs=gs_bin)
     unknown = sorted(set(kind or []) - set(extract.KINDS))
     if unknown:
         raise typer.BadParameter(f"unknown kind {', '.join(unknown)}; choose from {', '.join(extract.KINDS)}")
@@ -353,12 +334,9 @@ def preview_cmd(
         pathlib.Path | None,
         typer.Option("--out", help="Output directory (default: a preview/ folder beside each PDF)."),
     ] = None,
-    gs_bin: UnusedGsOpt = None,
-    timeout: UnusedTimeoutOpt = None,
     quiet: QuietOpt = False,
 ) -> None:
     """Rasterise each PDF to one PNG per page, overlaying the page-box guides."""
-    _warn_ignored(gs=gs_bin, timeout=timeout)
     targets = core.expand_targets(files or [], exclude or [])
     if not targets:
         typer.echo("no PDFs to preview", err=True)
@@ -368,7 +346,7 @@ def preview_cmd(
     for target in targets:
         dst = out if out is not None else target.parent / "preview"
         try:
-            pngs = asyncio.run(preview.preview_file(target, dst, dpi=dpi, guides=guides, safe_mm=safe_mm))
+            pngs = preview.render_pdf(target, dst, dpi=dpi, guides=guides, safe_mm=safe_mm)
         except (preview.UnreadablePdfError, ValueError) as exc:
             typer.secho(f"FAIL -- {_rel(target)}: {exc}", fg=typer.colors.RED, err=True)
             raise typer.Exit(1) from exc
@@ -434,49 +412,7 @@ def _as_record(report: FileReport) -> dict:
 
 
 def _print_report(report: FileReport) -> None:
-    if report.exempt is not None:
-        typer.echo(f"  {_rel(report.path):<52} {typer.style('EXEMPT', fg=typer.colors.YELLOW)}")
-        typer.echo(f"      - {report.exempt}")
-        return
     status = typer.style("OK", fg=typer.colors.GREEN) if report.ok else typer.style("FAIL", fg=typer.colors.RED)
     typer.echo(f"  {_rel(report.path):<52} {status}")
-    for finding, pages in _collapse(report.findings):
-        typer.echo(f"      {_MARK[finding.severity]} {_labelled(finding, pages)}")
-
-
-def _collapse(findings: list[Finding]) -> list[tuple[Finding, list[int]]]:
-    """Group findings that differ only by page number, preserving first-seen order.
-
-    A job says the same thing about all fifty of its cards. Printed one line per
-    page that is a hundred lines of noise burying whatever else was found, so the
-    identical ones collapse into a single line naming the pages.
-    """
-    grouped: dict[tuple[str, Severity, str], list[int]] = {}
-    first: dict[tuple[str, Severity, str], Finding] = {}
-    for finding in findings:
-        key = (finding.check, finding.severity, finding.message)
-        first.setdefault(key, finding)
-        if finding.page is not None:
-            grouped.setdefault(key, []).append(finding.page)
-        else:
-            grouped.setdefault(key, [])
-    return [(first[key], pages) for key, pages in grouped.items()]
-
-
-def _labelled(finding: Finding, pages: list[int]) -> str:
-    """One finding's line, with its page numbers folded into ranges."""
-    if not pages:
-        return finding.label()
-    where = "page" if len(pages) == 1 else "pages"
-    return f"[{finding.check}] ({where} {_ranges(pages)}) {finding.message}"
-
-
-def _ranges(pages: list[int]) -> str:
-    """``[1, 2, 3, 7]`` as ``"1-3, 7"``."""
-    spans: list[tuple[int, int]] = []
-    for page in sorted(set(pages)):
-        if spans and page == spans[-1][1] + 1:
-            spans[-1] = (spans[-1][0], page)
-        else:
-            spans.append((page, page))
-    return ", ".join(str(lo) if lo == hi else f"{lo}-{hi}" for lo, hi in spans)
+    for f in report.findings:
+        typer.echo(f"      {_MARK[f.severity]} {f.label()}")
