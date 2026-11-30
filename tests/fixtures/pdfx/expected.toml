@@ -15,7 +15,7 @@ expect = { "x4.filter.no-lzw" = "the page content is LZW-encoded (6.8)" }
 
 [x4-crypt-filter]
 levels = ["x4"]
-expect = { "x4.filter.no-crypt" = "the page content uses the Identity Crypt filter (6.8)", "content.damaged" = "and so the page content, under Crypt, cannot be decoded and read (ISO 32000-2 7.8.2)", "x4.pdf-reference.conforms" = "the same error, as not valid PDF (6.1.1)" }
+expect = { "x4.filter.no-crypt" = "the page content uses the Identity Crypt filter (6.8)" }
 
 [x4-filter-abbreviated]
 levels = ["x4"]
@@ -456,6 +456,10 @@ expect = { "content.damaged" = "an inline JPEG with no end-of-image marker and n
 [x4-content-unreadable]
 levels = ["x4"]
 expect = { "content.damaged" = "an unterminated string in the page content (ISO 32000-2 7.8.2)", "x4.pdf-reference.conforms" = "the same error, as not valid PDF (6.1.1)" }
+
+[x4-content-limit]
+levels = ["x4"]
+expect = { "content.limit" = "4,097 q in a row, more graphics states saved at once than the reader's limit", "x4.pdf-reference.conforms" = "the same error, as not valid PDF (6.1.1)", "x4.limits.graphics" = "the states saved up to the limit, 4,096, nested over 28 deep (6.25)" }
 
 [x4-ri-unknown]
 levels = ["x4"]

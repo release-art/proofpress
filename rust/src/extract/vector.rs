@@ -12,14 +12,13 @@ use serde::Serialize;
 use serde_json::{Value as Json, json};
 
 use crate::common::family::{self, Family};
-use crate::common::pyfmt;
+use crate::common::round;
 use crate::content::{self, Item, Op};
 use crate::document::{Dict, Document, Object, Value};
-use crate::graphics::{self, Event, Kind, Matrix, Show};
+use crate::graphics::{self, Event, IDENTITY, Kind, Matrix, Show, mul};
 use crate::pipeline::Limits;
 use crate::writer::{Writer, name, real};
 
-const IDENTITY: Matrix = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
 /// How deep forms are followed, as the Python walk followed them.
 const MAX_DEPTH: usize = 12;
 /// PDF forbids pages under 3 units: a smaller piece sits in the corner of a 3-unit page.
@@ -106,7 +105,7 @@ pub(super) fn shapes(doc: &Document) -> Vec<ShapeFacts> {
                     .path
                     .iter()
                     .map(|(op, operands)| {
-                        let numbers = operands.iter().map(|o| number(doc, o).unwrap_or(1.0)).collect();
+                        let numbers = operands.iter().map(|o| doc.number(o).unwrap_or(1.0)).collect();
                         (String::from_utf8_lossy(op).into_owned(), numbers)
                     })
                     .collect(),
@@ -122,15 +121,6 @@ pub(super) fn shapes(doc: &Document) -> Vec<ShapeFacts> {
     out
 }
 
-fn number(doc: &Document, object: &Object) -> Option<f64> {
-    match doc.resolve(object).map(|o| &o.value) {
-        #[expect(clippy::cast_precision_loss, reason = "a content operand, far below 2^53")]
-        Some(Value::Integer(i)) => Some(*i as f64),
-        Some(Value::Real(r)) => Some(*r),
-        _ => None,
-    }
-}
-
 /// An operand as Python's `str()` of it wrote it: a name with its slash, a number as Python writes it.
 fn written(doc: &Document, object: &Object, content: &[u8]) -> String {
     match &object.value {
@@ -138,7 +128,7 @@ fn written(doc: &Document, object: &Object, content: &[u8]) -> String {
         Value::Integer(i) => i.to_string(),
         Value::Real(r) => content
             .get(object.start..object.end)
-            .map_or(pyfmt::repr_float(*r), |raw| decimal(&String::from_utf8_lossy(raw))),
+            .map_or(format!("{r:?}"), |raw| decimal(&String::from_utf8_lossy(raw))),
         _ => super::pdf_str(doc, object).unwrap_or_default(),
     }
 }
@@ -171,10 +161,10 @@ fn colour(doc: &Document, ops: &[StateOp]) -> String {
             let tint = ops
                 .get(1)
                 .and_then(|o| o.operands.first())
-                .and_then(|t| number(doc, t))
+                .and_then(|t| doc.number(t))
                 .unwrap_or(1.0);
             let names: Vec<String> = names.iter().map(|n| String::from_utf8_lossy(n).into_owned()).collect();
-            return format!("spot {} {}", names.join("+"), pyfmt::g(tint));
+            return format!("spot {} {}", names.join("+"), tint);
         }
     }
     ops.iter()
@@ -226,23 +216,9 @@ fn entry<'a>(doc: &'a Document, resources: Option<&'a Dict>, category: &[u8], na
         .and_then(|d| d.get(name))
 }
 
-fn mul(m1: &Matrix, m2: &Matrix) -> Matrix {
-    let [a1, b1, c1, d1, e1, f1] = *m1;
-    let [a2, b2, c2, d2, e2, f2] = *m2;
-    [
-        a1 * a2 + b1 * c2,
-        a1 * b2 + b1 * d2,
-        c1 * a2 + d1 * c2,
-        c1 * b2 + d1 * d2,
-        e1 * a2 + f1 * c2 + e2,
-        e1 * b2 + f1 * d2 + f2,
-    ]
-}
-
 impl<'a> Collector<'a> {
     fn matrix(&self, operands: &[Object]) -> Matrix {
-        let values: Option<Vec<f64>> = operands.iter().map(|o| number(self.doc, o)).collect();
-        values.and_then(|v| <Matrix>::try_from(v).ok()).unwrap_or(IDENTITY)
+        graphics::matrix(operands.iter().map(|o| self.doc.number(o)))
     }
 
     fn content(
@@ -313,7 +289,7 @@ impl<'a> Collector<'a> {
     }
 
     fn points(&self, name: &[u8], operands: &[Object]) -> Vec<(f64, f64)> {
-        let values: Vec<f64> = operands.iter().map(|o| number(self.doc, o).unwrap_or(1.0)).collect();
+        let values: Vec<f64> = operands.iter().map(|o| self.doc.number(o).unwrap_or(1.0)).collect();
         if name == b"re" {
             return match values.as_slice() {
                 [x, y, w, h] => vec![(*x, *y), (x + w, y + h)],
@@ -459,7 +435,7 @@ impl<'a> Collector<'a> {
                 field.push(colour);
             }
             b"w" => {
-                self.state.width = op.operands.first().and_then(|w| number(self.doc, w)).unwrap_or(1.0);
+                self.state.width = op.operands.first().and_then(|w| self.doc.number(w)).unwrap_or(1.0);
                 put(&mut self.state.line, b"w".to_vec(), plain());
             }
             _ if LINE_STYLE.contains(&name) => put(&mut self.state.line, name.to_vec(), plain()),
@@ -773,11 +749,6 @@ impl PieceWriter<'_> {
         blobs.push(self.writer.finish(catalog));
         json!({"content": blobs.len() - 2, "pdf": blobs.len() - 1, "keys": keys})
     }
-}
-
-/// Python's `round(x, places)`: to the nearest, ties to even, on the exact binary value.
-pub(super) fn round(x: f64, places: usize) -> f64 {
-    format!("{x:.places$}").parse().unwrap_or(x)
 }
 
 #[cfg(test)]

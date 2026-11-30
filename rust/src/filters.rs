@@ -5,9 +5,12 @@
 //! reason, never a guess. Image filters are not decoded here: a stream ending in one stays encoded until a check reads
 //! the image.
 
+use miniz_oxide::inflate::core::{DecompressorOxide, decompress, inflate_flags};
 use miniz_oxide::inflate::stream::{InflateState, inflate};
 use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_zlib_with_limit};
 use miniz_oxide::{DataFormat, MZFlush, MZStatus};
+
+use crate::syntax::{hex_bytes, is_white};
 
 /// A filter, by the name the stream gives it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,71 +92,91 @@ pub(crate) enum Decoded {
     Encoded(Vec<u8>),
 }
 
-/// Apply `chain` in order to `data`, producing at most `budget` bytes at every step.
-pub(crate) fn decode(data: &[u8], chain: &[(Filter, Params)], budget: usize) -> Result<Decoded, Damage> {
+/// Apply `chain` in order to `data`, producing at most `budget` bytes at every step: what each filter gave before the
+/// damage, and the first damage met. When `lenient`, Flate and LZW are decoded as veraPDF does.
+pub(crate) fn salvage(
+    data: &[u8],
+    chain: &[(Filter, Params)],
+    budget: usize,
+    lenient: bool,
+) -> (Decoded, Option<Damage>) {
     let mut bytes = data.to_vec();
+    let mut damage = None;
     for (filter, params) in chain {
-        bytes = match filter {
-            Filter::Image => return Ok(Decoded::Encoded(bytes)),
-            Filter::Crypt => return Err(Damage::Encrypted),
-            Filter::AsciiHex => ascii_hex(&bytes)?,
-            Filter::Ascii85 => ascii85(&bytes)?,
-            Filter::RunLength => run_length(&bytes, budget)?,
-            Filter::Flate => predict(flate(&bytes, budget)?, params)?,
-            Filter::Lzw => predict(lzw(&bytes, params.early_change != 0, budget)?.0, params)?,
+        let mut out = Vec::new();
+        let result = match filter {
+            Filter::Image => return (Decoded::Encoded(bytes), damage),
+            Filter::Crypt => Err(Damage::Encrypted),
+            Filter::AsciiHex => ascii_hex(&bytes, &mut out),
+            Filter::Ascii85 => ascii85(&bytes, &mut out),
+            Filter::RunLength => run_length(&bytes, &mut out, budget),
+            Filter::Flate => flate(&bytes, &mut out, budget, lenient).and(predict(&mut out, params)),
+            Filter::Lzw => lzw(&bytes, &mut out, params.early_change != 0, budget, lenient)
+                .map(|_| ())
+                .and(predict(&mut out, params)),
         };
-        if bytes.len() > budget {
-            return Err(Damage::OverBudget(budget));
-        }
+        let long = (out.len() > budget).then_some(Damage::OverBudget(budget));
+        out.truncate(budget);
+        damage = damage.or(result.err()).or(long);
+        bytes = out;
     }
-    Ok(Decoded::Plain(bytes))
+    (Decoded::Plain(bytes), damage)
 }
 
 /// Zero bytes decode to zero bytes: there is nothing to misread, and qpdf writes an empty stream so.
-fn flate(data: &[u8], budget: usize) -> Result<Vec<u8>, Damage> {
+fn flate(data: &[u8], out: &mut Vec<u8>, budget: usize, lenient: bool) -> Result<(), Damage> {
     if data.is_empty() {
-        return Ok(Vec::new());
+        return Ok(());
     }
-    decompress_to_vec_zlib_with_limit(data, budget).map_err(|e| match e.status {
-        TINFLStatus::HasMoreOutput => Damage::OverBudget(budget),
-        _ => Damage::Corrupt(Filter::Flate),
-    })
+    let (bytes, damage) = match decompress_to_vec_zlib_with_limit(data, budget) {
+        Ok(bytes) => (bytes, None),
+        Err(e) if e.status == TINFLStatus::HasMoreOutput => (e.output, Some(Damage::OverBudget(budget))),
+        Err(e) if lenient => (flate_kept(data, e.output), Some(Damage::Corrupt(Filter::Flate))),
+        Err(e) => (e.output, Some(Damage::Corrupt(Filter::Flate))),
+    };
+    *out = bytes;
+    damage.map_or(Ok(()), Err)
 }
 
-const fn hex_value(b: u8) -> Option<u8> {
-    match b {
-        b'0'..=b'9' => Some(b - b'0'),
-        b'a'..=b'f' => Some(b - b'a' + 10),
-        b'A'..=b'F' => Some(b - b'A' + 10),
-        _ => None,
+/// What veraPDF keeps of damaged `data`: it reads at most 2048 bytes at a time and gives at most 2048 for them, and what
+/// the step that meets the damage gave is lost, unless it is the first. Data that only stops short is kept whole. `out`
+/// is long enough for all of it.
+// ponytail: a match that runs over the end of a step counts with the next one, a few bytes off; exact needs zlib itself.
+fn flate_kept(data: &[u8], mut out: Vec<u8>) -> Vec<u8> {
+    const STEP: usize = 2048;
+    let flags = inflate_flags::TINFL_FLAG_PARSE_ZLIB_HEADER
+        | inflate_flags::TINFL_FLAG_COMPUTE_ADLER32
+        | inflate_flags::TINFL_FLAG_HAS_MORE_INPUT
+        | inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
+    let mut state = Box::<DecompressorOxide>::default();
+    let mut kept = 0;
+    for step in data.chunks(STEP) {
+        let (status, _, given) = decompress(&mut state, step, &mut out, kept, flags);
+        if status != TINFLStatus::NeedsMoreInput {
+            let whole = given / STEP * STEP;
+            kept += if kept + whole == 0 { given } else { whole };
+            break;
+        }
+        kept += given;
     }
-}
-
-const fn is_white(b: u8) -> bool {
-    matches!(b, 0 | 9 | 10 | 12 | 13 | 32)
+    out.truncate(kept);
+    out
 }
 
 /// 7.4.2: hex digit pairs up to `>`; white space ignored; an odd last digit is followed by 0.
-fn ascii_hex(data: &[u8]) -> Result<Vec<u8>, Damage> {
-    let corrupt = Damage::Corrupt(Filter::AsciiHex);
-    let end = data.iter().position(|&b| b == b'>').ok_or(corrupt)?;
-    let mut digits = Vec::new();
-    for &b in data.iter().take(end).filter(|&&b| !is_white(b)) {
-        digits.push(hex_value(b).ok_or(corrupt)?);
-    }
-    Ok(digits
-        .chunks(2)
-        .map(|pair| pair.iter().chain([&0]).take(2).fold(0, |acc, d| acc << 4 | d))
-        .collect())
+fn ascii_hex(data: &[u8], out: &mut Vec<u8>) -> Result<(), Damage> {
+    let end = data.iter().position(|&b| !is_white(b) && !b.is_ascii_hexdigit());
+    out.extend(hex_bytes(data.get(..end.unwrap_or(data.len())).unwrap_or_default()));
+    let closed = end.and_then(|end| data.get(end)) == Some(&b'>');
+    closed.then_some(()).ok_or(Damage::Corrupt(Filter::AsciiHex))
 }
 
 /// 7.4.3: groups of five characters `!` to `u` give four bytes, `z` four zeros, up to `~>`.
-fn ascii85(data: &[u8]) -> Result<Vec<u8>, Damage> {
+fn ascii85(data: &[u8], out: &mut Vec<u8>) -> Result<(), Damage> {
     let corrupt = Damage::Corrupt(Filter::Ascii85);
-    let end = data.windows(2).position(|w| w == b"~>").ok_or(corrupt)?;
-    let mut out = Vec::new();
+    let end = data.windows(2).position(|w| w == b"~>");
     let mut group: Vec<u32> = Vec::with_capacity(5);
-    for &b in data.iter().take(end).filter(|&&b| !is_white(b)) {
+    for &b in data.iter().take(end.unwrap_or(data.len())).filter(|&&b| !is_white(b)) {
         match b {
             b'z' if group.is_empty() => out.extend([0; 4]),
             b'!'..=b'u' => {
@@ -175,7 +198,7 @@ fn ascii85(data: &[u8]) -> Result<Vec<u8>, Damage> {
             out.extend(base85(&padded).ok_or(corrupt)?.into_iter().take(n - 1));
         }
     }
-    Ok(out)
+    end.map(|_| ()).ok_or(corrupt)
 }
 
 /// Four bytes from five base-85 digits, or `None` when they exceed 32 bits.
@@ -187,13 +210,12 @@ fn base85(digits: &[u32]) -> Option<[u8; 4]> {
 }
 
 /// 7.4.5: a length byte n, then n + 1 literal bytes (n < 128) or one byte repeated 257 - n times; 128 ends the data.
-fn run_length(data: &[u8], budget: usize) -> Result<Vec<u8>, Damage> {
+fn run_length(data: &[u8], out: &mut Vec<u8>, budget: usize) -> Result<(), Damage> {
     let corrupt = Damage::Corrupt(Filter::RunLength);
-    let mut out = Vec::new();
     let mut rest = data;
     loop {
         match rest {
-            [128, ..] => return Ok(out),
+            [128, ..] => return Ok(()),
             [n @ 0..=127, tail @ ..] => {
                 let count = usize::from(*n) + 1;
                 out.extend(tail.get(..count).ok_or(corrupt)?);
@@ -211,9 +233,12 @@ fn run_length(data: &[u8], budget: usize) -> Result<Vec<u8>, Damage> {
     }
 }
 
-/// 7.4.4: LZW with 9- to 12-bit codes, 256 clears the table, 257 ends the data. `early` is `EarlyChange`. With the
-/// data, the number of bytes up to the end-of-data code, when there was one.
-fn lzw(data: &[u8], early: bool, budget: usize) -> Result<(Vec<u8>, Option<usize>), Damage> {
+/// 7.4.4: LZW with 9- to 12-bit codes, 256 clears the table, 257 ends the data. `early` is `EarlyChange`. Gives
+/// the number of bytes up to the end-of-data code, when there was one.
+///
+/// When `lenient`, as veraPDF does: codes go on after the end of the data, into a line end that `/Length` counts say,
+/// until there are no more or a second end follows at once; and any code past the table stands for the next one.
+fn lzw(data: &[u8], out: &mut Vec<u8>, early: bool, budget: usize, lenient: bool) -> Result<Option<usize>, Damage> {
     let corrupt = Damage::Corrupt(Filter::Lzw);
     let mut table: Vec<Vec<u8>> = Vec::new();
     let reset = |table: &mut Vec<Vec<u8>>| {
@@ -222,8 +247,10 @@ fn lzw(data: &[u8], early: bool, budget: usize) -> Result<(Vec<u8>, Option<usize
         table.extend([Vec::new(), Vec::new()]);
     };
     reset(&mut table);
-    let mut out = Vec::new();
     let mut previous: Option<Vec<u8>> = None;
+    // Whether the last code stood for an entry the table does not have, which ends the decoding if another follows.
+    let mut past = false;
+    let mut ended = 0;
     let (mut bits, mut held, mut pos) = (0_u32, 0_u32, 0_usize);
     loop {
         let width = match table.len() + usize::from(early) {
@@ -234,7 +261,7 @@ fn lzw(data: &[u8], early: bool, budget: usize) -> Result<(Vec<u8>, Option<usize
         };
         while bits < width {
             let Some(&byte) = data.get(pos) else {
-                return Ok((out, None));
+                return Ok(None);
             };
             held = held << 8 | u32::from(byte);
             bits += 8;
@@ -251,20 +278,31 @@ fn lzw(data: &[u8], early: bool, budget: usize) -> Result<(Vec<u8>, Option<usize
                 previous = None;
                 continue;
             }
-            257 => return Ok((out, Some(pos))),
+            257 if lenient && out.len() > ended => {
+                ended = out.len();
+                continue;
+            }
+            257 => return Ok(Some(pos)),
             _ => {}
         }
         let entry = match (table.get(code), &previous) {
-            (Some(entry), _) => entry.clone(),
+            (Some(entry), _) if !past => entry.clone(),
             // The one code not yet in the table: the previous entry plus its own first byte.
-            (None, Some(prev)) if code == table.len() => prev.iter().chain(prev.first()).copied().collect(),
-            _ => return Err(corrupt),
+            (None, Some(prev)) if !past && (code == table.len() || lenient) => {
+                prev.iter().chain(prev.first()).copied().collect()
+            }
+            // As in veraPDF, what was read since the last end of the data is lost.
+            _ => {
+                out.truncate(ended);
+                return Err(corrupt);
+            }
         };
         if let Some(prev) = previous.take()
             && table.len() < 4096
         {
             table.push(prev.into_iter().chain(entry.first().copied()).collect());
         }
+        past = code >= table.len();
         out.extend(&entry);
         if out.len() > budget {
             return Err(Damage::OverBudget(budget));
@@ -281,7 +319,7 @@ pub(crate) fn encoded_len(data: &[u8], filter: Filter, early_change: bool, budge
         Filter::AsciiHex => data.iter().position(|&b| b == b'>').map(|i| i + 1),
         Filter::Ascii85 => data.windows(2).position(|w| w == b"~>").map(|i| i + 2),
         Filter::RunLength => run_length_len(data),
-        Filter::Lzw => lzw(data, early_change, budget).ok()?.1,
+        Filter::Lzw => lzw(data, &mut Vec::new(), early_change, budget, false).ok()?,
         Filter::Flate => flate_len(data, budget),
         Filter::Image | Filter::Crypt => None,
     }
@@ -393,9 +431,9 @@ fn flate_len(data: &[u8], budget: usize) -> Option<usize> {
 }
 
 /// 7.4.4.4: undo a TIFF (2) or PNG (10 to 15) predictor; 1 means none.
-fn predict(data: Vec<u8>, p: &Params) -> Result<Vec<u8>, Damage> {
+fn predict(data: &mut Vec<u8>, p: &Params) -> Result<(), Damage> {
     if p.predictor == 1 {
-        return Ok(data);
+        return Ok(());
     }
     let bad = Damage::BadParams;
     let colors = usize::try_from(p.colors)
@@ -410,14 +448,20 @@ fn predict(data: Vec<u8>, p: &Params) -> Result<Vec<u8>, Damage> {
     let row = (colors * bits * columns).div_ceil(8);
     let pixel = (colors * bits).div_ceil(8);
     match p.predictor {
-        2 => Ok(tiff(data, row, colors, bits)),
-        10..=15 => png(&data, row, pixel),
-        _ => Err(bad),
+        2 => tiff(data, row, colors, bits),
+        10..=15 => {
+            let mut out = Vec::with_capacity(data.len());
+            let read = png(data, &mut out, row, pixel);
+            *data = out;
+            return read;
+        }
+        _ => return Err(bad),
     }
+    Ok(())
 }
 
 /// TIFF predictor 2: each sample is the difference from the same sample of the pixel to its left, any bit depth.
-fn tiff(mut data: Vec<u8>, row: usize, colors: usize, bits: usize) -> Vec<u8> {
+fn tiff(data: &mut [u8], row: usize, colors: usize, bits: usize) {
     let mask = (1_u32 << bits) - 1;
     for line in data.chunks_mut(row) {
         let samples = line.len() * 8 / bits;
@@ -426,7 +470,6 @@ fn tiff(mut data: Vec<u8>, row: usize, colors: usize, bits: usize) -> Vec<u8> {
             set_sample(line, i, bits, value);
         }
     }
-    data
 }
 
 fn sample(line: &[u8], i: usize, bits: usize) -> u32 {
@@ -459,8 +502,7 @@ fn set_sample(line: &mut [u8], i: usize, bits: usize, value: u32) {
 }
 
 /// PNG predictors: every row starts with its own filter byte, 0 to 4.
-fn png(data: &[u8], row: usize, pixel: usize) -> Result<Vec<u8>, Damage> {
-    let mut out: Vec<u8> = Vec::with_capacity(data.len());
+fn png(data: &[u8], out: &mut Vec<u8>, row: usize, pixel: usize) -> Result<(), Damage> {
     let mut above = vec![0_u8; row];
     for line in data.chunks(row + 1) {
         // `chunks` never yields an empty line, so the filter byte is always there.
@@ -492,7 +534,7 @@ fn png(data: &[u8], row: usize, pixel: usize) -> Result<Vec<u8>, Damage> {
         out.extend(&current);
         above = current;
     }
-    Ok(out)
+    Ok(())
 }
 
 fn paeth(a: u8, b: u8, c: u8) -> u8 {
@@ -517,6 +559,13 @@ mod tests {
     use miniz_oxide::deflate::compress_to_vec_zlib;
     use proptest::prelude::*;
 
+    fn decode(data: &[u8], chain: &[(Filter, Params)], budget: usize) -> Result<Decoded, Damage> {
+        match salvage(data, chain, budget, false) {
+            (decoded, None) => Ok(decoded),
+            (_, Some(damage)) => Err(damage),
+        }
+    }
+
     /// The bytes a decode gives, plain or stopped at an image filter.
     fn plain(data: &[u8], chain: &[(Filter, Params)]) -> Result<Vec<u8>, Damage> {
         match decode(data, chain, 1 << 20)? {
@@ -526,6 +575,30 @@ mod tests {
 
     fn one(filter: Filter) -> [(Filter, Params); 1] {
         [(filter, Params::default())]
+    }
+
+    #[test]
+    fn salvage_keeps_what_came_before_the_damage() {
+        let salvaged = |data: &[u8], filter| salvage(data, &one(filter), 100, false);
+        for (data, filter, before) in [
+            (b"4142".as_slice(), Filter::AsciiHex, b"AB".as_slice()),
+            (b"4142x43>", Filter::AsciiHex, b"AB"),
+            (b"87cUR", Filter::Ascii85, b"Hell"),
+            (b"87cUR\x7f~>", Filter::Ascii85, b"Hell"),
+            (&[1, b'a', b'b', 5], Filter::RunLength, b"ab"),
+        ] {
+            assert_eq!(
+                salvaged(data, filter),
+                (Decoded::Plain(before.to_vec()), Some(Damage::Corrupt(filter)))
+            );
+        }
+        let encrypted = (Decoded::Plain(Vec::new()), Some(Damage::Encrypted));
+        assert_eq!(salvaged(b"x", Filter::Crypt), encrypted);
+        let over = (Decoded::Plain(b"AB".to_vec()), Some(Damage::OverBudget(2)));
+        assert_eq!(salvage(b"414243>", &one(Filter::AsciiHex), 2, false), over);
+        let flate = compress_to_vec_zlib(&[b'a'; 50], 0);
+        let cut = salvage(flate.get(..30).unwrap(), &one(Filter::Flate), 100, false);
+        assert!(matches!(cut, (Decoded::Plain(data), Some(_)) if !data.is_empty()));
     }
 
     #[test]
@@ -554,8 +627,11 @@ mod tests {
 
     #[test]
     fn empty_flate_is_empty() {
-        assert_eq!(flate(&[], 10), Ok(Vec::new()));
-        assert_eq!(flate(&[1], 10), Err(Damage::Corrupt(Filter::Flate)));
+        assert_eq!(decode(&[], &one(Filter::Flate), 10), Ok(Decoded::Plain(Vec::new())));
+        assert_eq!(
+            decode(&[1], &one(Filter::Flate), 10),
+            Err(Damage::Corrupt(Filter::Flate))
+        );
     }
 
     #[test]
@@ -678,6 +754,13 @@ mod tests {
             plain(&data, &one(Filter::Lzw)),
             Ok(vec![45, 45, 45, 45, 45, 65, 45, 45, 45, 66])
         );
+        let on = lzw_codes(&[(65, 9), (257, 9), (66, 9), (300, 9), (257, 9), (257, 9), (67, 9)]);
+        assert_eq!(plain(&on, &one(Filter::Lzw)), Ok(b"A".to_vec()));
+        let lenient = salvage(&on, &one(Filter::Lzw), 100, true);
+        assert_eq!(lenient, (Decoded::Plain(b"ABBB".to_vec()), None), "veraPDF reads on");
+        let broken = lzw_codes(&[(65, 9), (257, 9), (66, 9), (300, 9), (67, 9)]);
+        let kept = (Decoded::Plain(b"A".to_vec()), Some(Damage::Corrupt(Filter::Lzw)));
+        assert_eq!(salvage(&broken, &one(Filter::Lzw), 100, true), kept);
         let cleared = lzw_codes(&[(65, 9), (256, 9), (66, 9), (257, 9)]);
         assert_eq!(plain(&cleared, &one(Filter::Lzw)), Ok(b"AB".to_vec()));
         assert_eq!(plain(&lzw_codes(&[(65, 9)]), &one(Filter::Lzw)), Ok(b"A".to_vec()));

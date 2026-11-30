@@ -17,6 +17,7 @@ pub mod extract;
 mod file;
 mod filters;
 pub mod graphics;
+pub mod pdfa;
 #[cfg(feature = "preview")]
 pub mod preview;
 #[cfg(feature = "python")]

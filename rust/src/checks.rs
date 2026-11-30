@@ -20,7 +20,7 @@ mod jpx;
 mod keys;
 mod limits;
 mod metadata;
-mod modes;
+pub(crate) mod modes;
 mod names;
 mod optional;
 mod page;
@@ -135,6 +135,7 @@ pub struct Params {
 
 /// The colour model a job is held to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 #[serde(rename_all = "lowercase")]
 pub enum ColourMode {
     /// Printed in four process colours.
@@ -190,17 +191,25 @@ pub struct Geometry {
     #[serde(default)]
     pub binding_bleed_mm: Option<f64>,
     /// Which edge odd pages bind on.
-    #[serde(default = "Geometry::default_binding")]
-    pub binding: String,
+    #[serde(default)]
+    pub binding: Binding,
+}
+
+/// The bound edge of page 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
+#[serde(rename_all = "lowercase")]
+pub enum Binding {
+    /// Odd pages bind on the left.
+    #[default]
+    Left,
+    /// Odd pages bind on the right.
+    Right,
 }
 
 impl Geometry {
     fn default_tolerance() -> f64 {
         0.25
-    }
-
-    fn default_binding() -> String {
-        "left".to_owned()
     }
 }
 
@@ -424,6 +433,7 @@ const RUNS: &[(&Check, Run)] = &[
     (f::X4P_REF_ICC_VERSION, x4p::icc_version),
     (f::X4P_REF_NO_COLORANT_TABLE, x4p::no_colorant_table),
     (f::CONTENT_DAMAGED, contents::damaged),
+    (f::CONTENT_LIMIT, contents::limit),
     (f::CONTENT_OPERATOR, contents::operator),
     (f::CONTENT_COMPATIBILITY, contents::compatibility),
     (f::X4_CONTENT_KNOWN_OPERATORS, contents::known_operators),
@@ -499,25 +509,19 @@ const RUNS: &[(&Check, Run)] = &[
     (f::SAFE_AREA, text::safe_area),
 ];
 
-/// Verify `bytes`, the file named `file`, at `level`: open it, reading everything reachable, report what tiers 1 to 5
-/// found, and run every implemented check of the level. A check whose scope holds a gap is not evaluated, and on a
-/// refused file nothing is. The level's checks still to be written are reported as not evaluated, so a level that is
-/// not fully checked yet cannot pass.
-#[must_use]
-pub fn verify(file: &str, bytes: &[u8], level: Level) -> Report {
-    verify_with(file, bytes, level, &Limits::default())
-}
-
-/// [`verify`] within other limits than the defaults.
-#[must_use]
-pub fn verify_with(file: &str, bytes: &[u8], level: Level, limits: &Limits) -> Report {
-    verify_in(file, bytes, &level.into(), limits)
-}
-
-/// [`verify`] with the print checks' parameters too.
+/// Verify `bytes`, the file named `file`, at `settings`' level with its print checks' parameters: open it, reading
+/// everything reachable, report what tiers 1 to 5 found, and run every implemented check of the level. A check whose
+/// scope holds a gap is not evaluated, and on a refused file nothing is. The level's checks still to be written are
+/// reported as not evaluated, so a level that is not fully checked yet cannot pass.
 #[must_use]
 pub fn verify_settings(file: &str, bytes: &[u8], settings: &Settings) -> Report {
-    verify_in(file, bytes, settings, &Limits::default())
+    verify_with(file, bytes, settings, &Limits::default())
+}
+
+/// [`verify_settings`] within other limits than the defaults.
+#[must_use]
+pub fn verify_with(file: &str, bytes: &[u8], settings: &Settings, limits: &Limits) -> Report {
+    verify_chain(file, bytes, settings, limits, &[], false)
 }
 
 /// [`verify_settings`] at the PDF/X-1a or PDF/X-3 level the file claims in its identification, when it claims one,
@@ -548,11 +552,7 @@ enum Code {
     Set(SetJudge),
 }
 
-fn verify_in(file: &str, bytes: &[u8], settings: &Settings, limits: &Limits) -> Report {
-    verify_chain(file, bytes, settings, limits, &[], false)
-}
-
-/// [`verify_in`] for a file that is a target of the files in `chain`, outermost first (ISO 15930-8 8.2); with
+/// [`verify_with`] for a file that is a target of the files in `chain`, outermost first (ISO 15930-8 8.2); with
 /// `detect`, at the older level the file claims, if any (see [`verify_claimed`]).
 fn verify_chain(
     file: &str,
@@ -712,11 +712,7 @@ fn judged_from_structure(
 /// reads the frozen object table and owns everything it writes.
 pub fn guarded(check: &'static Check, run: &dyn Fn() -> Vec<Finding>) -> Vec<Finding> {
     catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|panic| {
-        let reason = panic
-            .downcast_ref::<&str>()
-            .map(ToString::to_string)
-            .or_else(|| panic.downcast_ref::<String>().cloned())
-            .unwrap_or_default();
+        let reason = f::panic_reason(&*panic);
         vec![Finding::new(
             INTERNAL,
             format!("check {} failed inside proof-pdf: {reason}", check.id),
@@ -827,7 +823,7 @@ mod tests {
             "/../tests/fixtures/pdfs/x4-lzw.pdf"
         ))
         .unwrap();
-        let report = verify("x4-lzw.pdf", &bytes, Level::X4);
+        let report = verify_settings("x4-lzw.pdf", &bytes, &Level::X4.into());
         let lzw = report.checks.iter().find(|c| c.id == X4_FILTER_NO_LZW).unwrap();
         assert_eq!((report.verdict, &lzw.outcome), (Verdict::Fail, &Outcome::Fail));
     }
@@ -840,7 +836,7 @@ mod tests {
         ))
         .unwrap();
         let cited = |level: Level| {
-            let report = verify("x4-lzw.pdf", &bytes, level);
+            let report = verify_settings("x4-lzw.pdf", &bytes, &level.into());
             let lzw = report.findings.iter().find(|f| f.check == X4_FILTER_NO_LZW).unwrap();
             lzw.clause.map(|c| (c.standard, c.number))
         };
@@ -919,7 +915,7 @@ mod tests {
             "/../tests/fixtures/pdfs/x4-good.pdf"
         ))
         .unwrap();
-        let x5n = verify("x4-good.pdf", &bytes, Level::X5n);
+        let x5n = verify_settings("x4-good.pdf", &bytes, &Level::X5n.into());
         assert!(x5n.checks.iter().all(|c| c.id.applies.contains(&Level::X5n)), "{x5n:?}");
         let todo = f::ALL
             .iter()
@@ -946,7 +942,10 @@ mod tests {
         let x4 = RUNS.iter().filter(|(c, _)| c.applies.contains(&Level::X4)).count()
             + JUDGES.iter().filter(|(c, _)| c.applies.contains(&Level::X4)).count();
         // And the two judged from tiers 1 to 5's findings: x4.encrypt.absent and x4.pdf-reference.conforms.
-        assert_eq!(verify("x4-good.pdf", &bytes, Level::X4).checks.len(), x4 + 2);
+        assert_eq!(
+            verify_settings("x4-good.pdf", &bytes, &Level::X4.into()).checks.len(),
+            x4 + 2
+        );
     }
 
     #[test]
@@ -982,7 +981,7 @@ mod tests {
 
     #[test]
     fn a_file_that_cannot_be_read_is_refused() {
-        let report = verify("x.pdf", b"%PDF-1.7", Level::X4);
+        let report = verify_settings("x.pdf", b"%PDF-1.7", &Level::X4.into());
         assert_eq!(
             (report.verdict, report.structure),
             (Verdict::Refused, Structure::Refused)
@@ -995,7 +994,7 @@ mod tests {
         let body = b"%PDF-1.7\n1 0 obj\n<< /A 2 0 R >>\nendobj\n2 0 obj\n[1\nendobj\n";
         let mut file = body.to_vec();
         file.extend(format!("xref\n0 3\n0000000000 65535 f\r\n0000000009 00000 n\r\n0000000039 00000 n\r\ntrailer\n<< /Size 3 /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", body.len()).as_bytes());
-        let report = verify("x.pdf", &file, Level::X4);
+        let report = verify_settings("x.pdf", &file, &Level::X4.into());
         assert_eq!((report.verdict, report.structure), (Verdict::Fail, Structure::Damaged));
         assert_eq!(report.findings[0].check.id, "object.damaged");
     }
@@ -1007,7 +1006,7 @@ mod tests {
             "/../tests/fixtures/pdfs/x4-good.pdf"
         ))
         .unwrap();
-        let report = verify("x4-good.pdf", &bytes, Level::X4);
+        let report = verify_settings("x4-good.pdf", &bytes, &Level::X4.into());
         assert_eq!(
             (report.verdict, report.structure),
             (Verdict::Pass, Structure::Sound),

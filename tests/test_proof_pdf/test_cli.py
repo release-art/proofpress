@@ -13,7 +13,6 @@ import pytest
 import typer.testing
 
 from proof_pdf import cli, preview
-from proof_pdf.models import Finding, Severity
 
 PDFS = pathlib.Path(__file__).parents[1] / "fixtures" / "pdfs"
 GOOD = str(PDFS / "x4-good.pdf")
@@ -92,7 +91,7 @@ class TestOptions:
         assert result.exit_code == 64 and "--trim-mm" in result.stderr
 
     def test_the_warn_levels_must_sit_inside_the_limits(self, runner):
-        assert "must be below --max-tac" in _verify(runner, GOOD, "--warn-tac", "300").stderr
+        assert "must be below --max-tac" in _verify(runner, GOOD, "--tac", "--warn-tac", "300").stderr
         assert "must be above --min-dpi" in _verify(runner, GOOD, "--warn-dpi", "200").stderr
 
     def test_a_house_rule_is_off_until_asked(self, runner):
@@ -109,7 +108,7 @@ class TestOptions:
         assert "PDF/X-4" not in result.stdout
 
     def test_preview_draws_no_safe_guide_unless_asked(self, runner, tmp_path, mocker):
-        calls = mocker.patch.object(cli.preview, "preview_file", return_value=[])
+        calls = mocker.patch.object(cli.preview, "render_pdf", return_value=[])
         runner.invoke(cli.pdf_app, ["preview", str(_pdf(tmp_path, "a.pdf"))])
         assert calls.call_args.kwargs["safe_mm"] is None
         runner.invoke(cli.pdf_app, ["preview", str(_pdf(tmp_path, "b.pdf")), "--safe", "4"])
@@ -194,35 +193,18 @@ class TestCollapsedOutput:
         result = _verify(runner, PDFS / "three-pages.pdf", "--no-pdfx", "--trim-mm", "10x10")
         assert "(pages 1-3)" in result.stdout
 
-    @pytest.mark.parametrize(
-        ("pages", "expected"),
-        [
-            ([1], "(page 1)"),
-            ([1, 2, 3], "(pages 1-3)"),
-            ([2, 5, 8], "(pages 2, 5, 8)"),
-            ([1, 2, 3, 7, 8], "(pages 1-3, 7-8)"),
-        ],
-    )
-    def test_page_ranges(self, pages, expected):
-        finding = Finding("x", Severity.ERROR, "msg", pages[0])
-        assert expected in cli._labelled(finding, pages)
-
-    def test_pageless_findings_keep_their_plain_label(self):
-        finding = Finding("pdfa", Severity.ERROR, "no identification")
-        assert cli._labelled(finding, []) == "[pdfa] no identification"
-
 
 class TestPreviewCommand:
     def test_writes_pages_and_reports_them(self, runner, tmp_path, mocker):
         written = tmp_path / "out" / "a-p1.png"
 
-        async def _preview_file(target, dst, **kwargs):
+        def _render_pdf(target, dst, **kwargs):
             dst.mkdir(parents=True, exist_ok=True)
             written.parent.mkdir(parents=True, exist_ok=True)
             written.write_bytes(b"png")
             return [written]
 
-        mocker.patch.object(cli.preview, "preview_file", side_effect=_preview_file)
+        mocker.patch.object(cli.preview, "render_pdf", side_effect=_render_pdf)
         result = runner.invoke(cli.pdf_app, ["preview", str(_pdf(tmp_path, "a.pdf")), "--out", str(tmp_path / "out")])
         assert result.exit_code == 0
         assert "1 page(s)" in result.output
@@ -230,25 +212,20 @@ class TestPreviewCommand:
     def test_default_output_sits_beside_the_pdf(self, runner, tmp_path, mocker):
         seen: list[pathlib.Path] = []
 
-        async def _preview_file(target, dst, **kwargs):
+        def _render_pdf(target, dst, **kwargs):
             seen.append(dst)
             return []
 
-        mocker.patch.object(cli.preview, "preview_file", side_effect=_preview_file)
+        mocker.patch.object(cli.preview, "render_pdf", side_effect=_render_pdf)
         runner.invoke(cli.pdf_app, ["preview", str(_pdf(tmp_path, "a.pdf"))])
         assert seen == [tmp_path / "preview"]
 
-    def test_the_old_ghostscript_options_are_still_accepted(self, runner, tmp_path, mocker):
-        mocker.patch.object(cli.preview, "preview_file", return_value=[])
-        result = runner.invoke(cli.pdf_app, ["preview", str(_pdf(tmp_path, "a.pdf")), "--gs", "gs", "--timeout", "9"])
-        assert result.exit_code == 0, result.output
-
     @pytest.mark.parametrize("error", [preview.UnreadablePdfError("bad page"), ValueError("bad page")])
     def test_render_failure_exits_one(self, runner, tmp_path, mocker, error):
-        async def _boom(*a, **k):
+        def _boom(*a, **k):
             raise error
 
-        mocker.patch.object(cli.preview, "preview_file", side_effect=_boom)
+        mocker.patch.object(cli.preview, "render_pdf", side_effect=_boom)
         result = runner.invoke(cli.pdf_app, ["preview", str(_pdf(tmp_path, "a.pdf"))])
         assert result.exit_code == 1
         assert "bad page" in result.output

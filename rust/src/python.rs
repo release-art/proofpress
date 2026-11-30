@@ -44,6 +44,32 @@ fn run(py: Python<'_>, argv: Vec<String>, colour: bool) -> (i32, String, String)
     })
 }
 
+/// The config file `proof-pdf` reads when none is named: the nearest `proof-pdf.toml`, or `pyproject.toml` with a
+/// `[tool.proof-pdf]` table, from `start` upwards; `None` when there is none.
+#[pyfunction]
+fn find_config(start: &str) -> Option<std::path::PathBuf> {
+    crate::cli::config::find(std::path::Path::new(start))
+}
+
+/// Every command's table in the config file at `path`, with `profile`'s chain merged over it, as JSON. Raises
+/// `ValueError` for a file that cannot be read, a schema, table or profile it does not know, or a profile loop.
+#[pyfunction]
+#[pyo3(signature = (path, profile = None))]
+fn config_tables(path: &str, profile: Option<&str>) -> PyResult<String> {
+    let tables = crate::cli::config::tables(std::path::Path::new(path), profile).map_err(|e| value_error(e.0))?;
+    serde_json::to_string(&tables).map_err(value_error)
+}
+
+/// The PDFs `paths` name, as `verify` expands them: a directory gives every PDF beneath it, sorted, but those whose
+/// path relative to it matches an `exclude` glob; a file is taken as given. Each once, in order. Raises `ValueError`
+/// for a glob that is not one.
+#[pyfunction]
+#[pyo3(signature = (paths, exclude = Vec::new()))]
+#[expect(clippy::needless_pass_by_value, reason = "PyO3 hands over owned lists")]
+fn targets(paths: Vec<std::path::PathBuf>, exclude: Vec<String>) -> PyResult<Vec<std::path::PathBuf>> {
+    crate::cli::run::targets(&paths, &exclude).map_err(|e| value_error(e.0))
+}
+
 /// What is in the PDF `data`, as JSON: its pages, fonts, text colours, spot inks, images and, unless `with_contrast`
 /// is false, the contrast of each text and background pair, measured through `proof_profile` (the bytes of an ICC
 /// profile) or else the output intents' profiles. Raises `UnreadablePdfError` for a file that cannot be read.
@@ -138,7 +164,10 @@ fn vector_pieces(py: Python<'_>, data: &[u8], requests: &str) -> PyResult<(Strin
 #[pymodule]
 mod _core {
     #[pymodule_export]
-    use super::{UnreadablePdfError, crop, extract, inspect, render, run, vector_pieces, verify};
+    use super::{
+        UnreadablePdfError, config_tables, crop, extract, find_config, inspect, render, run, targets, vector_pieces,
+        verify,
+    };
 }
 
 #[cfg(test)]
@@ -191,6 +220,54 @@ mod tests {
                 .unwrap();
             assert_eq!(code, 64);
             assert!(err.contains("--bogus"), "{err}");
+        });
+    }
+
+    #[test]
+    fn config_files_are_found_and_read() {
+        let dir = std::env::temp_dir().join(format!("proof-pdf-config-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("job")).unwrap();
+        let file = dir.join("proof-pdf.toml");
+        std::fs::write(
+            &file,
+            "[preview]\nmin-text-pt = 6\n[profiles.big.preview]\nmin-text-pt = 8\n",
+        )
+        .unwrap();
+        Python::initialize();
+        Python::attach(|py| {
+            let module = pyo3::wrap_pymodule!(_core)(py);
+            let module = module.bind(py);
+            let found: Option<std::path::PathBuf> = module
+                .getattr("find_config")
+                .unwrap()
+                .call1((dir.join("job").to_str().unwrap(),))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert_eq!(found, Some(file.clone()));
+            let tables = module.getattr("config_tables").unwrap();
+            let json: String = tables
+                .call1((file.to_str().unwrap(), "big"))
+                .unwrap()
+                .extract()
+                .unwrap();
+            assert!(json.contains(r#""preview":{"min-text-pt":8}"#), "{json}");
+            let error = tables.call1((dir.join("missing.toml").to_str().unwrap(),)).unwrap_err();
+            assert!(error.to_string().contains("cannot read"), "{error}");
+        });
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn targets_expands_directories() {
+        Python::initialize();
+        Python::attach(|py| {
+            let module = pyo3::wrap_pymodule!(_core)(py);
+            let targets = module.bind(py).getattr("targets").unwrap();
+            let found: Vec<std::path::PathBuf> = targets.call1((vec!["a.pdf"],)).unwrap().extract().unwrap();
+            assert_eq!(found, [std::path::PathBuf::from("a.pdf")]);
+            let error = targets.call1((vec!["."], vec!["["])).unwrap_err();
+            assert!(error.to_string().contains("is not a glob"), "{error}");
         });
     }
 

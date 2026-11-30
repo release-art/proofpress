@@ -249,7 +249,7 @@ fn any(_: &str) -> bool {
     true
 }
 
-fn non_empty(text: &str) -> bool {
+pub(super) fn non_empty(text: &str) -> bool {
     !text.trim().is_empty()
 }
 
@@ -438,15 +438,10 @@ pub(super) fn trapped_true_or_false(doc: &Document, _: &Settings) -> Vec<Finding
 
 /// 6.10.4: the trailer has an `/ID` of two strings.
 pub(super) fn trailer_id(doc: &Document, _: &Settings) -> Vec<Finding> {
-    let id = doc
-        .trailer()
-        .get(b"ID")
-        .and_then(|i| doc.resolve(i))
-        .and_then(Object::array);
-    match id {
-        Some([a, b]) if string(doc, a).is_some() && string(doc, b).is_some() => Vec::new(),
-        _ => vec![Finding::new(X4_TRAILER_ID, "the trailer has no /ID of two strings").citing("6.10.4")],
+    if super::targets::trailer_id(doc).is_some() {
+        return Vec::new();
     }
+    vec![Finding::new(X4_TRAILER_ID, "the trailer has no /ID of two strings").citing("6.10.4")]
 }
 
 /// 6.10.2: Info `/GTS_PDFXVersion` is not UTF-16.
@@ -959,6 +954,26 @@ mod tests {
             trailer_id(&doc, &Level::X4.into()).len(),
             1,
             "an /ID of references to nothing"
+        );
+        let number = classic(
+            &[(1, b"<< >>"), (2, b"<< /GTS_PDFXVersion 4 >>")],
+            "<< /Size SIZE /Root 1 0 R /Info 2 0 R >>",
+        );
+        let doc = Document::open(&number, &Limits::default()).unwrap();
+        assert_eq!(
+            info_version_pdfdoc(&doc, &Level::X4.into()),
+            [],
+            "a version that is not a string"
+        );
+        let dangling = classic(
+            &[(1, b"<< >>"), (2, b"<< /GTS_PDFXVersion 9 0 R >>")],
+            "<< /Size SIZE /Root 1 0 R /Info 2 0 R >>",
+        );
+        let doc = Document::open(&dangling, &Limits::default()).unwrap();
+        assert_eq!(
+            info_version_pdfdoc(&doc, &Level::X4.into()),
+            [],
+            "a version that refers to nothing"
         );
     }
 

@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use super::args::{Pdfx, Verify};
+use super::args::Verify;
 use super::run::{FileReport, Plan};
-use crate::findings::{Finding, Outcome, Severity, Verdict};
+use crate::findings::{Finding, Level, Outcome, Severity, Verdict};
 
 /// The exit codes (brief, stage 4): with several files the worst wins, refused, then a timeout, then findings.
 pub(crate) const PASS: i32 = 0;
@@ -163,27 +163,13 @@ fn relative(path: &Path) -> String {
     absolute.strip_prefix(&here).unwrap_or(path).display().to_string()
 }
 
-fn level_name(level: Pdfx) -> &'static str {
-    match level {
-        Pdfx::X4 => "PDF/X-4",
-        Pdfx::X4p => "PDF/X-4p",
-        Pdfx::X5g => "PDF/X-5g",
-        Pdfx::X5pg => "PDF/X-5pg",
-        Pdfx::X5n => "PDF/X-5n",
-        Pdfx::X1a2001 => "PDF/X-1a:2001",
-        Pdfx::X32002 => "PDF/X-3:2002",
-        Pdfx::X1a2003 => "PDF/X-1a:2003",
-        Pdfx::X32003 => "PDF/X-3:2003",
-    }
-}
-
 fn summary(reports: &[FileReport], o: &Verify, plan: &Plan, style: &Style) -> String {
     let p = &plan.settings.params;
     let flavour = format!("PDF/A-{}", o.layers.flavour.as_deref().unwrap_or("2b"));
     let named: [(&str, bool); 17] = [
         (flavour.as_str(), o.layers.pdfa),
         (
-            o.layers.pdfx.map_or("PDF/X as claimed", level_name),
+            o.layers.pdfx.and_then(Level::title).unwrap_or("PDF/X as claimed"),
             plan.pdfx.is_some(),
         ),
         ("peak ink", o.layers.tac),

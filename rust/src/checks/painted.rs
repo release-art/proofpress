@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::page::{media_box, mm_to_pt, own_box, pt_to_mm, rotated};
 use crate::common::rect::{Rect, rect};
 use crate::document::Document;
-use crate::findings::{ARTWORK_BLEED, Finding, Location, OUTSIDE_BLEED, OUTSIDE_MEDIA, Severity, XOBJECT_MISSING};
+use crate::findings::{ARTWORK_BLEED, Finding, Location, OUTSIDE_BLEED, OUTSIDE_MEDIA, XOBJECT_MISSING};
 use crate::graphics::{self, Event, Kind};
 
 /// The page an event is on, from its first frame.
@@ -115,13 +115,6 @@ fn corners(r: &Rect) -> [f64; 4] {
 }
 
 /// A finding on `page` (counted from 1) as a warning, whatever the check's own severity.
-fn warning(finding: Finding) -> Finding {
-    Finding {
-        severity: Severity::Warning,
-        ..finding
-    }
-}
-
 /// The paints short of the bleed edge on `side`: each that reaches the trim edge but not the bleed edge, unless paints
 /// that do reach the bleed edge cover its whole run along that edge; by index, with how far it reaches into the bleed.
 fn short_on_side(fills: &[(usize, [f64; 4])], trim: [f64; 4], side: usize, zone: f64) -> BTreeMap<usize, f64> {
@@ -184,7 +177,7 @@ pub(super) fn artwork_bleed(doc: &Document, _: &Settings) -> Vec<Finding> {
         }
         if rotated(page) {
             let message = "bleed coverage not checked: the page is rotated with /Rotate";
-            out.push(warning(Finding::new(ARTWORK_BLEED, message).at(here)));
+            out.push(Finding::new(ARTWORK_BLEED, message).at(here).warning());
             continue;
         }
         let fills: Vec<(usize, [f64; 4])> = paints
@@ -258,7 +251,7 @@ pub(super) fn outside_bleed(doc: &Document, settings: &Settings) -> Vec<Finding>
         };
         if rotated(page) {
             let message = "content outside the bleed not checked: the page is rotated with /Rotate";
-            out.push(warning(Finding::new(OUTSIDE_BLEED, message).at(here)));
+            out.push(Finding::new(OUTSIDE_BLEED, message).at(here).warning());
             continue;
         }
         let region = own_box(doc, page, b"BleedBox").unwrap_or_else(|| {
@@ -311,7 +304,7 @@ pub(super) fn outside_bleed(doc: &Document, settings: &Settings) -> Vec<Finding>
     }
     if let Some(basis) = note {
         let message = format!("bleed region taken from {basis}: the page has no BleedBox");
-        out.push(warning(Finding::new(OUTSIDE_BLEED, message)));
+        out.push(Finding::new(OUTSIDE_BLEED, message).warning());
     }
     out
 }
@@ -319,8 +312,10 @@ pub(super) fn outside_bleed(doc: &Document, settings: &Settings) -> Vec<Finding>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::checks::Binding;
     use crate::document::test_pdf::classic;
     use crate::findings::Level;
+    use crate::findings::Severity;
     use crate::pipeline::Limits;
 
     /// The ids and messages the two checks raise on a one-page file painting `data`, with `page` as the page's
@@ -449,7 +444,7 @@ mod tests {
                 bleed_mm: 3.175,
                 tolerance_mm: 0.25,
                 binding_bleed_mm: None,
-                binding: "left".to_owned(),
+                binding: Binding::Left,
             }),
             ..crate::checks::Params::default()
         };

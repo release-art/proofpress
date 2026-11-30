@@ -1,6 +1,6 @@
 """Print-PDF conformance verification.
 
-Wraps veraPDF (the PDF/A engine) and adds the checks veraPDF cannot make: the
+PDF/A by veraPDF's rules, built in, and the checks veraPDF does not make: the
 PDF/X-4 structural identity (page boxes, ``/Trapped``, the X output intent and
 XMP), the finished-page geometry, and best-effort colour sanity (total ink
 coverage, overprint, rich-black small text, stray RGB, effective image DPI).

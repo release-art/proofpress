@@ -17,7 +17,8 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 
 `verify` runs four layers, each of which can be switched off:
 
-- **PDF/A** with [veraPDF](https://verapdf.org), when asked (`--pdfa`; `--flavour 2b` by default).
+- **PDF/A**, all eleven flavours, when asked (`--pdfa`; `--flavour 2b` by default, and it needs `--pdfa`): the rules of
+  [veraPDF](https://verapdf.org), built in and failing the same files. `--verapdf PATH` asks a veraPDF of your own instead.
 - **PDF/X**: every requirement of ISO 15930-7 (PDF/X-4, X-4p) and ISO 15930-8 (PDF/X-5g, X-5pg, X-5n) that a file can be
   judged on, from the output intent and metadata to fonts, colour, transparency and referenced files (`--pdfx x4` by
   default, another level with `--pdfx x4p|x5g|x5pg|x5n`, `--no-pdfx` to skip). The counts are under [Checks](#checks).
@@ -26,7 +27,7 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 - **Geometry**: trim and bleed against the finished size you expect. Runs only when `--trim-mm` is given (`--bleed-mm`, `--tolerance-mm`).
   For a book interior, `--binding-bleed-mm 0` (with `--binding left|right`, the bound edge of page 1; it alternates page by page) expects no bleed on the binding edge,
   so the sheet is wider by the outer bleed only; the centring check follows the asymmetry.
-- **Colour**: total ink coverage, when asked (`--tac`; `--max-tac`, 300% default; opt-in `--warn-tac N`, below it, warns when the peak is between N and the limit; the peak is measured per pixel on Ghostscript's separations, one plate per ink, so each spot colour counts once at its tint), stray RGB (`--strict-cmyk`), effective image DPI (`--min-dpi`, 300 default; opt-in `--warn-dpi N` warns below N, `--max-dpi N` warns above N since it only grows the file, `--max-stretch-pct P` warns when an image's two axes differ by more than P percent, larger over smaller less one; none has a default, and `--warn-dpi` must exceed `--min-dpi`; each message gives the worst placement in mm from the page's bottom-left),
+- **Colour**: total ink coverage, when asked (`--tac`; `--max-tac`, 300% default, and opt-in `--warn-tac N` both need `--tac`, or `tac = true` in a config file; `--warn-tac`, below `--max-tac`, warns when the peak is between N and the limit; the peak is measured per pixel on Ghostscript's separations, one plate per ink, so each spot colour counts once at its tint), stray RGB (`--strict-cmyk`), effective image DPI (`--min-dpi`, 300 default; opt-in `--warn-dpi N` warns below N, `--max-dpi N` warns above N since it only grows the file, `--max-stretch-pct P` warns when an image's two axes differ by more than P percent, larger over smaller less one; none has a default, and `--warn-dpi` must exceed `--min-dpi`; each message gives the worst placement in mm from the page's bottom-left),
   overprint and rich-black small text (`--no-colour`). Overprinting 100% K text is fine; overprint on anything else is flagged,
   and **white that overprints is an error** (it adds no ink, so it vanishes on press). A page that uses transparency must blend
   in the output intent's colour space (a mismatch is an error, an undeclared space a warning).
@@ -52,7 +53,7 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
 
 ```zsh
-pip install proof-pdf          # Python 3.15; verapdf (--pdfa) and gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
+pip install proof-pdf          # Python 3.11+; gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
                                # x86-64 and arm64, Windows x64; elsewhere pip builds the Rust core, which needs rustup
 
 proof-pdf verify job/ --trim-mm 105x148 --bleed-mm 3 --exclude '*_preview.pdf'
@@ -82,10 +83,10 @@ or download `proof-pdf-<version>-<target>` from a [GitHub release](https://githu
 - `--exempt GLOB=reason` declares a file out of scope. It is still listed, with the reason, and never fails; the glob matches at any
   directory level (`res/**`, `*_preview.pdf`). Unlike `--exclude`, which drops files silently, an exemption stays visible in CI output.
 - **A check whose tool is missing fails, it is never skipped**: a file that can't be confirmed must not read as OK.
-- A veraPDF "device colour without an output intent" failure carries a hint saying what to add.
+- A PDF/A "device colour without an output intent" failure carries a hint saying what to add.
 - Errors fail the file and exit 1. Warnings are advisory. `--quiet` prints nothing, for exit-code-only use.
 
-`verify -j N` checks N files at once (default: up to 4). veraPDF and Ghostscript run as subprocesses and the PDF checks in worker threads,
+`verify -j N` checks N files at once (default: up to 4). Ghostscript runs as a subprocess and the PDF checks in worker threads,
 so nothing blocks the event loop.
 
 As a library the API is async: `await proof_pdf.core.verify_file(path, profile)` returns a `FileReport` of `Finding`s, and
@@ -95,7 +96,7 @@ A job's config file works from Python too. `proof_pdf.load_profile(path=None, *,
 `proof-pdf.toml`, `PROOF_PDF_CONFIG`, `PROOF_PDF_PROFILE`) and returns a `LoadedConfig`: the `Profile`, the `exclude` globs, the `exempt`
 map, and `jobs`, `timeout` and the tool names. A file the CLI would reject raises `proof_pdf.ConfigError`. Pass those to
 `core.expand_targets` and `core.verify_files`, so the CLI and your code share one definition. `core.missing_tools(profile)` names the
-tools the profile needs (veraPDF for PDF/A, Ghostscript for total ink) that are not on `PATH`, so a caller can fail early with one message.
+tools the profile needs (Ghostscript for total ink, veraPDF only when you name one) that are not on `PATH`, so a caller can fail early with one message.
 
 ### Checks
 
@@ -104,16 +105,16 @@ Generated from `rust/checks.toml`; every check, with its clauses, is in [rust/CH
 
 | Level | Implemented | Not yet | Not checkable (skip) |
 |---|---|---|---|
-| PDF/X-4 | 145 | 0 | 5 |
-| PDF/X-4p | 155 | 0 | 5 |
-| PDF/X-5g | 159 | 0 | 25 |
-| PDF/X-5pg | 169 | 0 | 25 |
-| PDF/X-5n | 159 | 0 | 24 |
-| PDF/X-1a:2001 | 81 | 0 | 3 |
-| PDF/X-3:2002 | 83 | 0 | 3 |
-| PDF/X-1a:2003 | 91 | 0 | 3 |
-| PDF/X-3:2003 | 92 | 0 | 3 |
-| Print checks | 54 | 0 | 4 |
+| PDF/X-4 | 146 | 0 | 5 |
+| PDF/X-4p | 156 | 0 | 5 |
+| PDF/X-5g | 160 | 0 | 25 |
+| PDF/X-5pg | 170 | 0 | 25 |
+| PDF/X-5n | 160 | 0 | 24 |
+| PDF/X-1a:2001 | 82 | 0 | 3 |
+| PDF/X-3:2002 | 84 | 0 | 3 |
+| PDF/X-1a:2003 | 92 | 0 | 3 |
+| PDF/X-3:2003 | 93 | 0 | 3 |
+| Print checks | 55 | 0 | 4 |
 
 The print checks:
 
@@ -154,7 +155,7 @@ The print checks:
 | `page-count` | The page count fits the rule | error |
 | `page-rotate` | Pages are not rotated | warning |
 | `output-condition` | The output intent names the expected condition | error |
-| `pdfa` | veraPDF passes the PDF/A flavour (by veraPDF) | error |
+| `pdfa` | PDF/A: no rule of the flavour fails, as veraPDF judges it | error |
 | `structure` | The file can be read (not checked: Not a check: whether the file could be read is the report's own structure and verdict) | error |
 | `internal` | The engine itself failed on this file (not checked: Raised when a check panics, which is always a bug in proof-pdf: no file is meant to trigger it, so it has no fixtures; unit tests cover it) | error |
 | `file.header` | The file starts with a %PDF- header in its first 1024 bytes | error |
@@ -172,6 +173,7 @@ The print checks:
 | `stream.eol` | Stream data is followed by an end of line before endstream | warning |
 | `stream.filter` | Every stream names filters ISO 32000 defines | error |
 | `content.damaged` | Every content stream can be read to its end | error |
+| `content.limit` | Every content stream stays within proof-pdf's safety limits | error |
 | `content.operator` | Undefined operators appear only inside BX and EX | error |
 | `content.compatibility` | BX and EX pair up | error |
 | `page.media-box` | Every page has a MediaBox, its own or inherited | error |
@@ -328,13 +330,13 @@ and `:tl2025` tracks the TeX Live year. Each image reports its commit in `PROOFP
 
 ## Development
 
-Python 3.15 and [PDM](https://pdm-project.org).
+Python 3.15 (the package supports 3.11 and later) and [PDM](https://pdm-project.org).
 
 ```zsh
 git config core.hooksPath .githooks   # ruff + pyright before each commit
 pdm install
 bin/autoformat.sh                     # ruff format + fix, pyright
-bin/test.sh                           # pytest (integration tests skip without veraPDF and gs)
+bin/test.sh                           # pytest (integration tests skip without gs and veraPDF)
 bin/docker/build.sh && bin/docker/smoke.sh
 bin/docker/test.sh                    # the whole suite inside the full image, integration tests included
 ```

@@ -30,14 +30,12 @@ class LoadedConfig:
     exempt: dict[str, str]  # glob -> reason, for ``verify_files(exemptions=...)``
     jobs: int
     timeout: float
-    verapdf_bin: str
+    verapdf_bin: str | None  # None: the built-in PDF/A checks
     gs_bin: str
     path: pathlib.Path | None  # the file that was read; None when none was found
 
 
-def load_profile(
-    path: pathlib.Path | None = None, *, profile: str | None = None, command: str = "verify"
-) -> LoadedConfig:
+def load_profile(path: pathlib.Path | None = None, *, profile: str | None = None) -> LoadedConfig:
     """The settings ``proof-pdf verify`` would use, read from the config file.
 
     *path* defaults to ``PROOF_PDF_CONFIG``, else the nearest ``proof-pdf.toml`` (or ``[tool.proof-pdf]`` in
@@ -46,8 +44,6 @@ def load_profile(
     same rules: raises :class:`ConfigError` for an unreadable file, an unknown key or table, a profile the file lacks,
     or a value the command would reject.
     """
-    if command != "verify":
-        raise ConfigError(f"only the verify command makes a profile, not {command!r}")
     path = path or (pathlib.Path(env) if (env := os.environ.get("PROOF_PDF_CONFIG")) else None)
     profile = profile or os.environ.get("PROOF_PDF_PROFILE") or None
     path = path or _config.find_config(pathlib.Path.cwd())
@@ -130,7 +126,7 @@ def _loaded(table: dict[str, typing.Any], path: pathlib.Path | None) -> LoadedCo
         exempt={glob.strip(): reason.strip() for glob, reason in exempt_items},
         jobs=int(get("jobs", "j", default=DEFAULT_JOBS)),
         timeout=float(get("timeout", default=900.0)),
-        verapdf_bin=get("verapdf", "verapdf-bin", default="verapdf"),
+        verapdf_bin=get("verapdf", "verapdf-bin"),
         gs_bin=get("gs", "gs-bin", default="gs"),
         path=path,
     )

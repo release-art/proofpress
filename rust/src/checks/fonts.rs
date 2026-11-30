@@ -18,7 +18,6 @@ use super::info::per_level;
 use super::painted::page_of;
 use crate::common::font::Font;
 use crate::common::glyphs::{self, Look};
-use crate::common::pyfmt::g;
 use crate::common::sfnt;
 use crate::document::{Dict, Document, Object, Value};
 use crate::findings::{
@@ -376,8 +375,8 @@ pub(super) fn widths_consistent(doc: &Document, _: &Settings) -> Vec<Finding> {
                 "declares widths that differ from its program's for {} code(s) shown, code {code} among them: {} in \
                  the PDF, {} in the program",
                 differ.len(),
-                g(declared),
-                g(advance)
+                declared,
+                advance
             );
             Some(font_finding(X4_FONT_WIDTHS_CONSISTENT, "6.5.3", num, &font, &problem))
         })

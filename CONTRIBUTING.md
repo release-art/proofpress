@@ -12,7 +12,8 @@ bin/test.sh                           # pytest with coverage
 - `pdm install` builds the Rust core (`rust/`) into the extension `proof_pdf._internal._core` with maturin, so it needs
   `rustup` too; the toolchain is the one pinned in `rust/rust-toolchain.toml`. Rebuild after changing Rust with
   `pdm install` again.
-- Code is formatted and linted with ruff, type-checked with pyright (0 errors), and runs on Python 3.15.
+- Code is formatted and linted with ruff, type-checked with pyright (0 errors), and runs on Python 3.11 and later (development is on 3.15; ruff and
+  pyright hold the code to 3.11, and CI tests 3.11 and 3.15). The wheel is one `abi3` build per platform.
 - The Rust core lives in `rust/`. Install `rustup` (the toolchain version is
   pinned in `rust/rust-toolchain.toml`) and `cargo-nextest`, `cargo-llvm-cov` and `cargo-deny`, then run `bin/rust/check.sh`
   (`--fix` formats first). The `python` feature's tests link libpython 3.15, found through `PYO3_PYTHON` (pdm's
@@ -42,12 +43,18 @@ bin/test.sh                           # pytest with coverage
   (`core_findings` and `core_run` in `tests/test_proof_pdf/conftest.py`). It builds small real PDFs with pikepdf, a
   development dependency only, and stubs the external tools (`verapdf`, `gs`) at the subprocess boundary.
 - Add a line under `## [Unreleased]` in `CHANGELOG.md` for anything user-visible.
-- Integration tests (`tests/test_proof_pdf/test_integration.py`) run the real CLI on small PDFs against real veraPDF and
-  Ghostscript, and skip without them; `bin/docker/test.sh` runs the whole suite in the image so they always run there.
+- Integration tests (`tests/test_proof_pdf/test_integration.py`) run the real CLI on small PDFs with a real
+  Ghostscript, and skip without it; `bin/docker/test.sh` runs the whole suite in the image so they always run there.
   The PDFs are built by `tests/fixtures/build_pdfs.py` (one passing file, the rest each broken in one way). After changing
   the builder, regenerate with `pdm run python tests/fixtures/build_pdfs.py`; a test fails if the committed PDFs are stale.
   The colour samples beside them are LaTeX (`tests/fixtures/samples/*.tex`, built by its `build.py` into the same
   `tests/fixtures/pdfs/`); see the README there. Both builders leave each other's files alone.
+- PDF/A follows veraPDF, not the standards: its profiles are in `rust/profiles/`, evaluated over the object model in
+  `rust/src/pdfa/`. `tests/fixtures/build_pdfa.py` builds the test files, `bin/suites/pdfa.sh --record` writes the rules a real
+  veraPDF fails them for at every flavour to `tests/fixtures/pdfa/expected.json`, and the Rust test `rust/tests/pdfa.rs` holds
+  the checks to that; the image holds the file to the veraPDF it carries. `bin/suites/pdfa.sh PATH` or `--set NAME` compares the
+  two on any PDFs. Where veraPDF and ISO 19005 differ, follow veraPDF and add a row to `docs/interpretations.md`. veraPDF's
+  code is GPL or MPL: read it to learn what a property means, never copy it.
 - PDF/X rules are checks in `rust/checks.toml` and code in `rust/src/checks/`; a clause is only filled in from the
   standard itself. Each negative fixture carries one defect. Where a clause is unclear, the reading goes in
   `docs/interpretations.md` under an id the code cites (`X4-Q3`); a changed expectation is either our bug, a file that

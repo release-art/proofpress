@@ -8,16 +8,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use super::contrast::{self, NO_CMYK, describe, measured, pairs};
+use super::page::pt_to_mm;
 use super::text::paints;
 use crate::common::family::Family;
 use crate::common::lab::{Model, ciede2000};
 use crate::common::rect::{Rect, rect};
+use crate::common::round;
 use crate::document::Document;
 use crate::graphics::{self, Event, Ink, Kind};
 use crate::pipeline::Limits;
-
-const PT_PER_IN: f64 = 72.0;
-const MM_PER_IN: f64 = 25.4;
 
 /// Everything `inspect` reports about one file.
 #[derive(Debug, PartialEq, Serialize)]
@@ -83,13 +82,8 @@ struct ContrastFact {
     delta_e: Option<f64>,
 }
 
-/// `x` rounded to `places` decimals as Python's `round()` does: on the exact binary value, ties to even.
-fn round(x: f64, places: usize) -> f64 {
-    format!("{x:.places$}").parse().unwrap_or(x)
-}
-
 fn size_mm(r: Option<Rect>) -> Option<(f64, f64)> {
-    let mm = |pt: f64| round(pt / PT_PER_IN * MM_PER_IN, 2);
+    let mm = |pt: f64| round(pt_to_mm(pt), 2);
     r.map(|r| (mm(r.x1 - r.x0), mm(r.y1 - r.y0)))
 }
 
@@ -194,7 +188,7 @@ fn image(page: u32, kind: Kind, bbox: Option<Rect>, ink: &Ink) -> ImageFact {
     #[expect(clippy::cast_precision_loss, reason = "image sizes are far below 2^53")]
     let dpi = bbox
         .filter(|_| width > 0 && height > 0)
-        .map(|b| (b.x1 - b.x0) / PT_PER_IN)
+        .map(|b| (b.x1 - b.x0) / 72.0)
         .filter(|inches| *inches > 0.0)
         .map(|inches| round(width as f64 / inches, 1));
     let name = String::from_utf8_lossy(&ink.name);

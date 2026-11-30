@@ -193,8 +193,8 @@ class TestPreviews:
 
 
 class TestPreviewsCli:
-    def test_previews_need_no_ghostscript_and_the_old_option_is_still_accepted(self, runner, tmp_path):
-        args = ["extract", str(PDFS / "good.pdf"), "--out", str(tmp_path), "--previews", "--gs", "no-such-gs"]
+    def test_previews_need_no_ghostscript(self, runner, tmp_path):
+        args = ["extract", str(PDFS / "good.pdf"), "--out", str(tmp_path), "--previews"]
         result = runner.invoke(cli.pdf_app, args)
         assert result.exit_code == 0, result.output
         assert (tmp_path / "good" / "previews" / "index.html").is_file()

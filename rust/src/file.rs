@@ -38,8 +38,22 @@ pub(crate) struct Xref {
     pub(crate) entries: BTreeMap<u32, Entry>,
     /// The newest trailer, or the newest cross-reference stream's dictionary.
     pub(crate) trailer: Dict,
+    /// Every section, in the order they were read: the newest first.
+    pub(crate) sections: Vec<SectionAt>,
     /// What was irregular but did not refuse the file.
     pub(crate) notes: Vec<FileNote>,
+}
+
+/// One cross-reference section: where it is and what PDF/A asks of it.
+#[derive(Debug, PartialEq)]
+pub(crate) struct SectionAt {
+    pub(crate) at: usize,
+    /// Its trailer dictionary, or a cross-reference stream's own.
+    pub(crate) trailer: Dict,
+    /// Whether it is a cross-reference stream.
+    pub(crate) stream: bool,
+    /// Whether one end of line, and nothing else, parts `xref` from its first subsection; always so for a stream.
+    pub(crate) single_eol: bool,
 }
 
 /// Something irregular at file level that still lets the file open.
@@ -119,7 +133,7 @@ pub(crate) fn open(buf: &[u8], limits: &Limits) -> Result<Xref, Refusal> {
     }
     let start = tail(buf, &mut notes)?;
     let mut entries = BTreeMap::new();
-    let mut trailer = None;
+    let mut sections = Vec::new();
     let mut queue = vec![start];
     let mut seen = BTreeSet::new();
     while let Some(offset) = queue.pop() {
@@ -137,24 +151,27 @@ pub(crate) fn open(buf: &[u8], limits: &Limits) -> Result<Xref, Refusal> {
             })
         };
         let section = read(offset, &mut seen)?;
-        // A hybrid file's /XRefStm is read before its own table, whose entries for compressed objects are free
-        // placeholders (7.5.8.4). Then newest first: an entry already known wins.
+        // In a hybrid file's table the objects only its /XRefStm knows are free (7.5.8.4), so that stream comes between
+        // the table's objects and its free entries. Then newest first: an entry already known wins.
         // Microsoft Word names one /XRefStm from several trailers: a stream already read adds nothing new.
-        let hidden = match offset_of(&section.trailer, b"XRefStm") {
-            Some(stm) if !seen.contains(&stm) => read(stm, &mut seen)?.entries,
-            _ => Vec::new(),
+        let hidden = match offset_of(&section.found.trailer, b"XRefStm") {
+            Some(stm) if !seen.contains(&stm) => Some(read(stm, &mut seen)?),
+            _ => None,
         };
-        for (num, entry) in hidden.into_iter().chain(section.entries) {
-            entries.entry(num).or_insert(entry);
+        let (free, used): (Vec<_>, Vec<_>) = section.entries.iter().partition(|(_, e)| matches!(e, Entry::Free));
+        let hidden_entries = hidden.iter().flat_map(|h| &h.entries);
+        for (num, entry) in used.into_iter().chain(hidden_entries).chain(free) {
+            entries.entry(*num).or_insert(*entry);
         }
         if entries.len() > limits.objects {
             return Err(Refusal::TooManyObjects);
         }
-        queue.extend(offset_of(&section.trailer, b"Prev"));
-        trailer.get_or_insert(section.trailer);
+        queue.extend(offset_of(&section.found.trailer, b"Prev"));
+        sections.push(section.found);
+        sections.extend(hidden.map(|h| h.found));
     }
-    // The queue started with one section, so a trailer was kept unless a section failed, which returned above.
-    let trailer = trailer.unwrap_or_default();
+    // The queue started with one section, so there is a newest one unless it failed, which returned above.
+    let trailer = sections.first().map_or_default(|s| s.trailer.clone());
     if trailer.get(b"Encrypt").is_some() {
         return Err(Refusal::Encrypted);
     }
@@ -166,6 +183,7 @@ pub(crate) fn open(buf: &[u8], limits: &Limits) -> Result<Xref, Refusal> {
         version,
         entries,
         trailer,
+        sections,
         notes,
     })
 }
@@ -206,25 +224,44 @@ fn tail(buf: &[u8], notes: &mut Vec<FileNote>) -> Result<usize, Refusal> {
 
 struct Section {
     entries: Vec<(u32, Entry)>,
-    trailer: Dict,
+    found: SectionAt,
 }
 
 fn section(buf: &[u8], at: usize, limits: &Limits, notes: &mut Vec<FileNote>) -> Result<Section, XrefProblem> {
-    if buf.get(at..).is_some_and(|rest| rest.starts_with(b"xref")) {
-        table(buf, at + 4, limits, notes)
-    } else {
-        stream(buf, at, limits, notes)
-    }
+    // White space before the section's first token is not part of it (7.5.4 names the token's offset, 7.2.3 the rest).
+    let at = at + buf.iter().skip(at).take_while(|b| syntax::is_white(**b)).count();
+    let (stream, single_eol, (entries, trailer)) = match buf.get(at..).and_then(|rest| rest.strip_prefix(b"xref")) {
+        Some(after) => {
+            let single = after
+                .strip_prefix(b"\r\n")
+                .or_else(|| after.strip_prefix(b"\n"))
+                .or_else(|| after.strip_prefix(b"\r"))
+                .is_some_and(|line| line.first().is_some_and(u8::is_ascii_digit));
+            (false, single, table(buf, at + 4, limits, notes)?)
+        }
+        None => (true, true, stream(buf, at, limits, notes)?),
+    };
+    let found = SectionAt {
+        at,
+        trailer,
+        stream,
+        single_eol,
+    };
+    Ok(Section { entries, found })
 }
 
+/// A section's entries and its trailer dictionary.
+type Listed = (Vec<(u32, Entry)>, Dict);
+
 /// A classic table (7.5.4): subsections of 20-byte entries, then `trailer` and its dictionary.
-fn table(buf: &[u8], mut at: usize, limits: &Limits, notes: &mut Vec<FileNote>) -> Result<Section, XrefProblem> {
+fn table(buf: &[u8], mut at: usize, limits: &Limits, notes: &mut Vec<FileNote>) -> Result<Listed, XrefProblem> {
     let mut entries = Vec::new();
     loop {
         at += buf.iter().skip(at).take_while(|b| syntax::is_white(**b)).count();
         let rest = buf.get(at..).unwrap_or_default();
         if let Some(after) = rest.strip_prefix(b"trailer") {
-            let mut parser = Parser::new(buf, buf.len() - after.len(), Mode::Objects, limits.nesting);
+            let mut parser =
+                Parser::new(buf, buf.len() - after.len(), Mode::Objects, limits.nesting).lenient(limits.lenient);
             let mut found = Vec::new();
             let Ok(Read::Value(Object {
                 value: Value::Dict(trailer),
@@ -234,7 +271,7 @@ fn table(buf: &[u8], mut at: usize, limits: &Limits, notes: &mut Vec<FileNote>) 
                 return Err(XrefProblem::Trailer);
             };
             notes.extend(found.into_iter().map(FileNote::Syntax));
-            return Ok(Section { entries, trailer });
+            return Ok((entries, trailer));
         }
         let (first, count, after) = subsection(rest).ok_or(XrefProblem::Subsection)?;
         at = buf.len() - after.len();
@@ -296,7 +333,7 @@ fn entry(raw: &[u8; 20]) -> Option<Entry> {
 }
 
 /// A cross-reference stream (7.5.8): an indirect object whose dictionary is `/Type /XRef`.
-fn stream(buf: &[u8], at: usize, limits: &Limits, notes: &mut Vec<FileNote>) -> Result<Section, XrefProblem> {
+fn stream(buf: &[u8], at: usize, limits: &Limits, notes: &mut Vec<FileNote>) -> Result<Listed, XrefProblem> {
     let bad = XrefProblem::Stream;
     let mut found = Vec::new();
     let read = framed(buf, at, limits, &mut found, &|_| None).map_err(|damage| match damage {
@@ -361,7 +398,7 @@ fn stream(buf: &[u8], at: usize, limits: &Limits, notes: &mut Vec<FileNote>) -> 
             entries.push((num, entry));
         }
     }
-    Ok(Section { entries, trailer: dict })
+    Ok((entries, dict))
 }
 
 fn ints<T: TryFrom<i64>>(object: Option<&Object>) -> Option<Vec<T>> {
@@ -413,7 +450,7 @@ pub(crate) fn framed(
     notes: &mut Vec<Note>,
     length: &dyn Fn(&Object) -> Option<i64>,
 ) -> Result<Framed, ObjectDamage> {
-    let mut parser = Parser::new(buf, at, Mode::Objects, limits.nesting);
+    let mut parser = Parser::new(buf, at, Mode::Objects, limits.nesting).lenient(limits.lenient);
     let mut header = || parser.next().ok().flatten().map(|l| l.event);
     let (Some(syntax::Event::Integer(n)), Some(syntax::Event::Integer(g)), Some(syntax::Event::Keyword(b"obj"))) =
         (header(), header(), header())
@@ -423,6 +460,15 @@ pub(crate) fn framed(
     let (Ok(number), Ok(generation)) = (u32::try_from(n), u16::try_from(g)) else {
         return Err(ObjectDamage::Header(at));
     };
+    if limits.lenient {
+        let (object, stream) = loose(buf, &mut parser, notes, length)?;
+        return Ok(Framed {
+            number,
+            generation,
+            object,
+            stream,
+        });
+    }
     let Read::Value(object) = syntax::read(&mut parser, notes).map_err(ObjectDamage::Syntax)? else {
         return Err(ObjectDamage::Header(at));
     };
@@ -467,8 +513,134 @@ pub(crate) fn framed(
     }
 }
 
-/// The filters a stream dictionary names, with their parameters; `resolve` follows references among them.
-pub(crate) fn chain(dict: &Dict, resolve: &dyn Fn(&Object) -> Option<Object>) -> Option<Vec<(Filter, Params)>> {
+/// An object's value and stream data as veraPDF reads them, from after `obj`: a keyword in place of a value is null,
+/// `endobj` is not missed, and a stream whose `/Length` does not reach `endstream` ends at the first one.
+fn loose(
+    buf: &[u8],
+    parser: &mut Parser<'_>,
+    notes: &mut Vec<Note>,
+    length: &dyn Fn(&Object) -> Option<i64>,
+) -> Result<(Object, Option<(usize, usize)>), ObjectDamage> {
+    let object = match syntax::read(parser, notes).map_err(ObjectDamage::Syntax)? {
+        Read::Value(object) => object,
+        Read::Keyword { end, .. } => {
+            let null = Object {
+                value: Value::Null,
+                start: end,
+                end,
+            };
+            return Ok((null, None));
+        }
+        Read::End => return Err(ObjectDamage::NoEndobj(buf.len())),
+    };
+    let next = object.dict().map(|_| syntax::read(parser, notes));
+    let (Some(dict), Some(Ok(Read::Keyword { word, end, .. }))) = (object.dict(), next) else {
+        return Ok((object, None));
+    };
+    if word != b"stream" {
+        return Ok((object, None));
+    }
+    let start = match buf.get(end..).unwrap_or_default() {
+        [b'\r', b'\n', ..] => end + 2,
+        [b'\r' | b'\n', ..] => end + 1,
+        _ => end,
+    };
+    let closes = |at: usize| {
+        let next = Parser::new(buf, at, Mode::Objects, 1).next();
+        matches!(next, Ok(Some(t)) if t.event == syntax::Event::Keyword(b"endstream"))
+    };
+    let stated = dict.get(b"Length").and_then(|o| o.integer().or_else(|| length(o)));
+    let stated = stated
+        .and_then(|l| usize::try_from(l).ok())
+        .map(|l| start.saturating_add(l));
+    let search = || {
+        let data = buf.get(start..).unwrap_or_default();
+        let found = data.windows(9).enumerate().filter(|(_, w)| w == b"endstream");
+        let len = found.map(|(len, _)| len).find(|len| closes(start + len))?;
+        let eol = match data.get(..len).unwrap_or_default() {
+            [.., b'\r', b'\n'] => 2,
+            [.., b'\r' | b'\n'] => 1,
+            _ => 0,
+        };
+        Some(start + len - eol)
+    };
+    let stop = stated.filter(|at| closes(*at)).or_else(search);
+    let stop = stop.ok_or(ObjectDamage::Length(end))?;
+    Ok((object, Some((start, stop))))
+}
+
+/// Whether the white space around the indirect object at `at` is what PDF/A asks, as veraPDF reads it: an end of line
+/// before the object number, one space each side of the generation, and an end of line after `obj`, before `endobj` and
+/// after it. veraPDF looks one word further for a reference when the value is an integer, so there it judges what
+/// follows `endobj` alone. `end` is the end of the value, or of a stream's data.
+pub(crate) fn object_spacing(buf: &[u8], at: usize, object: &Object, stream_end: Option<usize>) -> bool {
+    let run = |at: usize, wanted: &dyn Fn(u8) -> bool| at + buf.iter().skip(at).take_while(|b| wanted(**b)).count();
+    let white = |at: usize| run(at, &syntax::is_white);
+    let digits = |at: usize| run(at, &|b| b.is_ascii_digit());
+    let eol = |at: usize| matches!(buf.get(at), Some(b'\r' | b'\n'));
+    let number = white(at);
+    let generation = white(digits(number));
+    let keyword = white(digits(generation));
+    let header = number.checked_sub(1).is_some_and(eol)
+        && generation == digits(number) + 1
+        && keyword == digits(generation) + 1
+        && eol(keyword + 3);
+    // Where the token after `at` ends, and whether it is a keyword.
+    let token = |at: usize| {
+        let next = Parser::new(buf, at, Mode::Objects, 1).next().ok().flatten();
+        next.map_or((at, false), |t| (t.end, matches!(t.event, syntax::Event::Keyword(_))))
+    };
+    let end = stream_end.map_or(object.end, |end| token(end).0);
+    let ends = |end: usize| white(end) > end && eol(white(end) - 1);
+    let (after, is_keyword) = token(end);
+    header
+        && if object.integer().is_some() {
+            // Looking for a reference, veraPDF has read `endobj` already.
+            ends(after)
+        } else {
+            // An object with nothing in it ends at its `endobj`, and what follows that is taken for the keyword.
+            ends(end) && (eol(after) || !(is_keyword || object.start == object.end))
+        }
+}
+
+/// What PDF/A asks of a stream's keywords and `/Length`, as veraPDF reads them.
+#[derive(Debug, PartialEq)]
+pub(crate) struct StreamSpacing {
+    /// `stream` is followed by CR LF or LF.
+    pub(crate) keyword: bool,
+    /// `endstream` is preceded by an end of line.
+    pub(crate) end: bool,
+    /// The bytes between the two, less that end of line: -1 when it is the one after `stream`.
+    pub(crate) length: i64,
+}
+
+/// The spacing of the stream whose dictionary ends at `dict` and whose data is `start..end`; `stated` is its `/Length`.
+pub(crate) fn stream_spacing(buf: &[u8], dict: usize, (start, end): (usize, usize), stated: i64) -> StreamSpacing {
+    let spaces = buf.iter().skip(end).take_while(|b| syntax::is_white(**b)).count();
+    let whole = i64::try_from(end - start + spaces).unwrap_or(i64::MAX);
+    let more = whole.saturating_sub(stated) > 1;
+    let eol = match buf.get(dict..end + spaces).unwrap_or_default() {
+        [.., b'\r', b'\n'] if more => 2,
+        [.., b'\r' | b'\n'] => 1,
+        _ => 0,
+    };
+    StreamSpacing {
+        keyword: buf
+            .get(dict..start)
+            .is_some_and(|before| before.ends_with(b"stream\n") || before.ends_with(b"stream\r\n")),
+        end: eol > 0,
+        length: whole - eol,
+    }
+}
+
+/// The filters a stream dictionary names, with their parameters; `resolve` follows references among them. The identity
+/// `Crypt` filter (7.4.10) does nothing and is left out. Read leniently, as veraPDF does, each filter needs its
+/// parameters or none has any, and one with no meaning takes the data with it when it comes last, or else is passed over.
+pub(crate) fn chain(
+    dict: &Dict,
+    resolve: &dyn Fn(&Object) -> Option<Object>,
+    lenient: bool,
+) -> Option<Vec<(Filter, Params)>> {
     let follow = |o: &Object| match o.value {
         Value::Reference(..) => resolve(o),
         _ => Some(o.clone()),
@@ -486,19 +658,34 @@ pub(crate) fn chain(dict: &Dict, resolve: &dyn Fn(&Object) -> Option<Object>) ->
     };
     let names = listed(b"Filter")?;
     let decode_parms = listed(b"DecodeParms")?;
-    names
-        .iter()
-        .enumerate()
-        .map(|(i, name)| {
-            let filter = Filter::from_name(name.name()?)?;
-            let params = match decode_parms.get(i).map(|p| &p.value) {
-                None | Some(Value::Null) => Params::default(),
-                Some(Value::Dict(d)) => params(d)?,
-                Some(_) => return None,
-            };
-            Some((filter, params))
-        })
-        .collect()
+    if lenient && !decode_parms.is_empty() && !names.is_empty() && decode_parms.len() != names.len() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        let parms = decode_parms.get(i).filter(|p| p.value != Value::Null);
+        // The short names, all of three letters or fewer, are for inline images: veraPDF does not know them here.
+        let known = name.name().filter(|n| !lenient || n.len() > 3);
+        let filter = match known.and_then(Filter::from_name) {
+            Some(Filter::Crypt) => {
+                let crypt = parms.and_then(Object::dict).and_then(|p| p.get(b"Name"));
+                let crypt = crypt.and_then(follow);
+                if crypt.is_none_or(|n| n.name() == Some(b"Identity")) {
+                    continue;
+                }
+                Filter::Crypt
+            }
+            Some(filter) => filter,
+            None if lenient => Filter::Crypt,
+            None => return None,
+        };
+        out.push((filter, parms.map_or(Some(Params::default()), |p| params(p.dict()?))?));
+    }
+    if lenient && let Some(last) = out.pop() {
+        out.retain(|(filter, _)| *filter != Filter::Crypt);
+        out.push(last);
+    }
+    Some(out)
 }
 
 fn params(d: &Dict) -> Option<Params> {
@@ -519,12 +706,27 @@ fn params(d: &Dict) -> Option<Params> {
 pub(crate) fn decode(
     buf: &[u8],
     dict: &Dict,
-    (start, end): (usize, usize),
+    range: (usize, usize),
     limits: &Limits,
     resolve: &dyn Fn(&Object) -> Option<Object>,
 ) -> Result<Decoded, Option<filters::Damage>> {
-    let chain = chain(dict, resolve).ok_or(None)?;
-    filters::decode(buf.get(start..end).unwrap_or_default(), &chain, limits.decoded_bytes).map_err(Some)
+    match salvage(buf, dict, range, limits, resolve) {
+        Some((decoded, None)) => Ok(decoded),
+        damaged => Err(damaged.and_then(|(_, damage)| damage)),
+    }
+}
+
+/// [`decode`], keeping what the filters gave before the damage.
+pub(crate) fn salvage(
+    buf: &[u8],
+    dict: &Dict,
+    (start, end): (usize, usize),
+    limits: &Limits,
+    resolve: &dyn Fn(&Object) -> Option<Object>,
+) -> Option<(Decoded, Option<filters::Damage>)> {
+    let chain = chain(dict, resolve, limits.lenient)?;
+    let data = buf.get(start..end).unwrap_or_default();
+    Some(filters::salvage(data, &chain, limits.decoded_bytes, limits.lenient))
 }
 
 /// The finding for a refused file.
@@ -1010,13 +1212,14 @@ mod tests {
     }
 
     #[test]
-    fn a_hybrid_file_prefers_its_stream_over_its_table() {
+    fn a_hybrid_files_stream_comes_between_its_objects_and_its_free_entries() {
         // Object 2 sits in object stream 3; the table lists it as free, the /XRefStm stream as compressed.
+        // That stream knows an object 1 as well, and there the table wins.
         let mut buf = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".to_vec();
         let stm = buf.len();
         let rows = [
             vec![0; 7],
-            vec![0; 7],
+            vec![1, 0, 0, 0, 5, 0, 0],
             [vec![2], 3_u32.to_be_bytes().to_vec(), vec![0, 0]].concat(),
         ]
         .concat();
@@ -1033,6 +1236,7 @@ mod tests {
         buf.extend(format!("xref\n0 3\n0000000000 65535 f\r\n0000000009 00000 n\r\n0000000000 65535 f\r\ntrailer\n<< /Size 5 /Root 1 0 R /XRefStm {stm} >>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
         let opened = open_it(&buf).unwrap();
         assert_eq!(opened.entries.get(&2), Some(&Entry::Compressed { stream: 3, index: 0 }));
+        assert!(matches!(opened.entries.get(&1), Some(Entry::Direct { offset: 9, .. })));
         let elsewhere = String::from_utf8(buf)
             .unwrap()
             .replace(&format!("/XRefStm {stm}"), "/XRefStm 3");
@@ -1112,7 +1316,7 @@ mod tests {
             dict_of(read.unwrap())
         };
         let none = |_: &Object| None;
-        assert_eq!(chain(&dict(b"<< >>"), &none), Some(vec![]));
+        assert_eq!(chain(&dict(b"<< >>"), &none, false), Some(vec![]));
         let flate_png = Params {
             predictor: 12,
             columns: 4,
@@ -1121,12 +1325,17 @@ mod tests {
         assert_eq!(
             chain(
                 &dict(b"<< /Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 4 >> >>"),
-                &none
+                &none,
+                false
             ),
             Some(vec![(Filter::Flate, flate_png)])
         );
         assert_eq!(
-            chain(&dict(b"<< /Filter [/AHx /Fl] /DecodeParms [null << >>] >>"), &none),
+            chain(
+                &dict(b"<< /Filter [/AHx /Fl] /DecodeParms [null << >>] >>"),
+                &none,
+                false
+            ),
             Some(vec![
                 (Filter::AsciiHex, Params::default()),
                 (Filter::Flate, Params::default())
@@ -1138,17 +1347,50 @@ mod tests {
             end: 0,
         };
         assert_eq!(
-            chain(&dict(b"<< /Filter 7 0 R >>"), &|_| Some(target.clone())),
+            chain(&dict(b"<< /Filter 7 0 R >>"), &|_| Some(target.clone()), false),
             Some(vec![(Filter::Flate, Params::default())])
         );
-        assert_eq!(chain(&dict(b"<< /Filter 7 0 R >>"), &none), None);
-        assert_eq!(chain(&dict(b"<< /Filter /Nope >>"), &none), None);
-        assert_eq!(chain(&dict(b"<< /Filter 5 >>"), &none), None);
-        assert_eq!(chain(&dict(b"<< /Filter /Fl /DecodeParms 5 >>"), &none), None);
+        assert_eq!(chain(&dict(b"<< /Filter 7 0 R >>"), &none, false), None);
+        assert_eq!(chain(&dict(b"<< /Filter /Nope >>"), &none, false), None);
+        assert_eq!(chain(&dict(b"<< /Filter 5 >>"), &none, false), None);
+        assert_eq!(chain(&dict(b"<< /Filter /Fl /DecodeParms 5 >>"), &none, false), None);
         assert_eq!(
-            chain(&dict(b"<< /Filter /Fl /DecodeParms << /Predictor /x >> >>"), &none),
+            chain(
+                &dict(b"<< /Filter /Fl /DecodeParms << /Predictor /x >> >>"),
+                &none,
+                false
+            ),
             None
         );
+        let named = |text: &[u8], lenient| {
+            let chain = chain(&dict(text), &none, lenient)?;
+            Some(chain.into_iter().map(|(filter, _)| filter).collect::<Vec<_>>())
+        };
+        let hex = Some(vec![Filter::AsciiHex]);
+        let nothing = Some(vec![Filter::Crypt]);
+        for (text, strict, lenient) in [
+            (b"<< /Filter [/Crypt /ASCIIHexDecode] >>".as_slice(), &hex, &hex),
+            (
+                b"<< /Filter [/ASCIIHexDecode /Crypt] /DecodeParms [null << /Name /Identity >>] >>",
+                &hex,
+                &hex,
+            ),
+            (
+                b"<< /Filter /Crypt /DecodeParms << /Name /StdCF >> >>",
+                &nothing,
+                &nothing,
+            ),
+            (b"<< /Filter /Nope >>", &None, &nothing),
+            (b"<< /Filter /AHx >>", &hex, &nothing),
+            (b"<< /Filter [/Nope /ASCIIHexDecode /Crypt] >>", &None, &hex),
+            (
+                b"<< /Filter [/ASCIIHexDecode /Crypt] /DecodeParms << >> >>",
+                &hex,
+                &None,
+            ),
+        ] {
+            assert_eq!((&named(text, false), &named(text, true)), (strict, lenient));
+        }
         let zipped = compress_to_vec_zlib(b"data", 6);
         let d = dict(b"<< /Filter /FlateDecode >>");
         assert_eq!(
@@ -1257,9 +1499,12 @@ mod tests {
         };
         for key in ["Predictor", "Colors", "BitsPerComponent", "Columns", "EarlyChange"] {
             let text = format!("<< /Filter /Fl /DecodeParms << /{key} /x >> >>");
-            assert_eq!(chain(&dict(&text), &|_| None), None, "{key}");
+            assert_eq!(chain(&dict(&text), &|_| None, false), None, "{key}");
         }
-        assert_eq!(chain(&dict("<< /Filter /Fl /DecodeParms 7 0 R >>"), &|_| None), None);
+        assert_eq!(
+            chain(&dict("<< /Filter /Fl /DecodeParms 7 0 R >>"), &|_| None, false),
+            None
+        );
         assert_eq!(dict_of(Read::End), Dict::default());
     }
 
@@ -1349,5 +1594,41 @@ mod tests {
         let text = String::from_utf8(classic(&[(1, CATALOG)], TRAILER)).unwrap();
         let opened = open_it(text.replacen("0000000009 00000 n", "0000000009 65536 n", 1).as_bytes()).unwrap();
         assert_eq!(opened.entries.get(&1), Some(&Entry::Invalid));
+    }
+
+    #[test]
+    fn the_spacing_pdfa_asks_for() {
+        let spaced = |body: &str| {
+            let file = format!("\n1 0 obj\n{body}");
+            let object = match syntax::read(&mut Parser::new(file.as_bytes(), 9, Mode::Objects, 9), &mut Vec::new()) {
+                Ok(Read::Value(object)) => object,
+                _ => Object {
+                    value: Value::Null,
+                    start: 15,
+                    end: 15,
+                },
+            };
+            object_spacing(file.as_bytes(), 0, &object, None)
+        };
+        for (body, good) in [
+            ("<< >>\nendobj\n", true),
+            ("<< >> endobj\n", false),
+            ("<< >>\nendobj 2 0 obj", false),
+            ("<< >>\n(x) y", true),
+            ("5\nendobj\n", true),
+            ("5\nendobj ", false),
+            ("endobj\n5\n", true),
+            ("endobj\n5 ", false),
+        ] {
+            assert_eq!(spaced(body), good, "{body:?}");
+        }
+        let length = |data: &str, stated| {
+            let file = format!("stream\n{data}endstream");
+            stream_spacing(file.as_bytes(), 0, (7, 7), stated).length
+        };
+        assert_eq!(
+            (length("\r\n", 0), length("\r\n", 1), length("\n", 0), length("", 0)),
+            (0, 1, 0, -1)
+        );
     }
 }

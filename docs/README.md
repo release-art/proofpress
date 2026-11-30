@@ -2,7 +2,7 @@
 
 | Document | What it is |
 |---|---|
-| [`interpretations.md`](interpretations.md) | How the checks read the standards where they are unclear, by the ids code and tests cite (`X4-Q3`, `L-Q2`) |
+| [`interpretations.md`](interpretations.md) | How the checks read the standards where they are unclear, by the ids code and tests cite (`X4-Q3`, `L-Q2`, `A-Q1`) |
 | [`notes/rust-architecture.md`](notes/rust-architecture.md) | The Rust engine: tiers, the listener pipeline, events, damage, findings, and the code conventions |
 | [`../rust/CHECKS.md`](../rust/CHECKS.md) | Every check, generated from `rust/checks.toml` |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Toolchains, gates, and how to add a check |
@@ -12,7 +12,7 @@
 An independent check for print files:
 
 - It never repairs, so it reports defects a converter fixes silently.
-- PDF/A is veraPDF's verdict, not ours.
+- PDF/A follows veraPDF: the same rules, from its published profiles, failing the same files.
 - Total ink is measured from a CMYK render, not read from object colours.
 - A check that cannot run is reported as not evaluated, never as a pass.
 - Every refusal says what is wrong and where.

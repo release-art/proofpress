@@ -74,11 +74,7 @@ pub fn render(bytes: &[u8], dpi: f64, guides: Option<Guides>) -> Result<Vec<Vec<
 /// caller on a hostile file. Unwinding is safe here: the page's pixmap and context die with the closure.
 fn guarded<T>(number: usize, render: impl FnOnce() -> T) -> Result<T, RenderError> {
     catch_unwind(AssertUnwindSafe(render)).map_err(|panic| {
-        let reason = panic
-            .downcast_ref::<&str>()
-            .map(ToString::to_string)
-            .or_else(|| panic.downcast_ref::<String>().cloned())
-            .unwrap_or_default();
+        let reason = crate::findings::panic_reason(&*panic);
         RenderError::Unreadable(if reason.is_empty() {
             format!("page {number} cannot be rendered")
         } else {

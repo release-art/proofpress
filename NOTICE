@@ -1,6 +1,11 @@
 proof-pdf
 Copyright 2026 Ilja Orlovs. Licensed under the Apache License, Version 2.0.
 
+Built in
+  veraPDF validation profiles (rust/profiles/)  CC-BY-4.0  Copyright veraPDF Consortium
+               https://github.com/veraPDF/veraPDF-validation-profiles, unchanged. The code that evaluates them is
+               proof-pdf's own.
+
 Python dependencies (installed by pip)
   Typer     MIT
 

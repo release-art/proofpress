@@ -17,6 +17,7 @@ import re
 import statistics
 import typing
 
+from ._internal.vector import _find, _union
 from .models import pt_to_mm
 
 # Two lines of one style are one paragraph when the next is within LEADING_SLACK of the style's usual line pitch and
@@ -243,7 +244,8 @@ def _page(
     # The content box is what sits inside the page: artwork running off an edge is bleed, not content.
     rects = [(b.x, b.y, b.x + b.width, b.y + b.height) for b in blocks if not b.running]
     rects += [(f.x, f.y, f.x + f.width, f.y + f.height) for f in placed]
-    box = _union([r for r in rects if _inside(r, media)])
+    inside = [r for r in rects if _inside(r, media)]
+    box = _union(inside) if inside else None
     margins = (
         {"left": box[0] - media[0], "right": media[2] - box[2], "top": media[3] - box[3], "bottom": box[1] - media[1]}
         if box
@@ -403,12 +405,6 @@ def _overlap(a: Line, b: Line) -> float:
 def _blocks(lines: list[Line], style_of: dict, page: int) -> list[Block]:
     parent = list(range(len(lines)))
 
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
     index = {id(line): i for i, line in enumerate(lines)}
     by_style: dict[tuple, list[Line]] = collections.defaultdict(list)
     for line in lines:
@@ -417,16 +413,16 @@ def _blocks(lines: list[Line], style_of: dict, page: int) -> list[Block]:
         usual = style_of[key].leading_pt
         for above, below, pitch in _pairs(group):
             if usual is not None and pitch <= usual * LEADING_SLACK:
-                parent[find(index[id(below)])] = find(index[id(above)])
+                parent[_find(parent, index[id(below)])] = _find(parent, index[id(above)])
     groups: dict[int, list[Line]] = collections.defaultdict(list)
     for i, line in enumerate(lines):
-        groups[find(i)].append(line)
+        groups[_find(parent, i)].append(line)
     blocks = []
     for members in groups.values():
         members.sort(key=lambda line: -line.y)
         first = members[0]
         style = style_of[(first.font, round(first.size_pt, 1), first.colour)]
-        x0, y0, x1, y1 = _union([(m.x, m.y, m.x + m.width, m.y + m.height) for m in members]) or (0, 0, 0, 0)
+        x0, y0, x1, y1 = _union([(m.x, m.y, m.x + m.width, m.y + m.height) for m in members])
         readable = [m.text for m in members if m.text]
         blocks.append(
             Block(
@@ -572,12 +568,6 @@ def _mark_running(blocks: list[Block], running: list[Running]) -> list[Block]:
 
 
 # ------------------------------------------------------------------------------------------------ geometry, summary
-
-
-def _union(rects: list[tuple[float, float, float, float]]) -> tuple[float, float, float, float] | None:
-    if not rects:
-        return None
-    return (min(r[0] for r in rects), min(r[1] for r in rects), max(r[2] for r in rects), max(r[3] for r in rects))
 
 
 def _background(figure: Figure, media: list[float]) -> bool:

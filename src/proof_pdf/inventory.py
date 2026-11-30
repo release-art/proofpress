@@ -6,7 +6,6 @@ available, the L* and CIEDE2000 difference of every text/background pair. Every 
 caller can apply its own rules, or print it with ``proof-pdf inspect --json``.
 """
 
-import asyncio
 import dataclasses
 import json
 import pathlib
@@ -102,10 +101,3 @@ def inspect_pdf(
 
 def _pair(value: list[float] | None) -> tuple[float, float] | None:
     return None if value is None else (value[0], value[1])
-
-
-async def inspect_file(
-    path: pathlib.Path, *, proof_profile: pathlib.Path | None = None, with_contrast: bool = True
-) -> Inventory:
-    """:func:`inspect_pdf` in a worker thread, so a batch of files does not block the event loop."""
-    return await asyncio.to_thread(inspect_pdf, path, proof_profile=proof_profile, with_contrast=with_contrast)

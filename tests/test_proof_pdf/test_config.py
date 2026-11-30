@@ -35,7 +35,7 @@ COMMANDS = {
 }
 
 
-def _write(directory: pathlib.Path, text: str, name: str = config.CONFIG_NAME) -> pathlib.Path:
+def _write(directory: pathlib.Path, text: str, name: str = "proof-pdf.toml") -> pathlib.Path:
     path = directory / name
     path.write_text(text)
     return path
@@ -124,7 +124,7 @@ class TestProfiles:
         }
 
     def test_an_unknown_profile_lists_the_known_ones(self, tmp_path):
-        with pytest.raises(config.ConfigError, match=r"no profile 'nope'.*deluxe"):
+        with pytest.raises(config.ConfigError, match=r'no profile "nope".*deluxe'):
             config.default_map(_write(tmp_path, self.TEXT), "nope", COMMANDS)
 
     def test_a_profile_with_no_profiles_table_says_none(self, tmp_path):

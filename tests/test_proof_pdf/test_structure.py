@@ -243,11 +243,6 @@ class TestBindingBleed:
             pdf.pages.append(pikepdf.Page(pdf.make_indirect(page)))
         return pdf
 
-    def test_the_binding_edge_alternates_with_the_page(self):
-        assert self.BOOK.bleeds_mm(1) == (0, 3, 3, 3) and self.BOOK.bleeds_mm(2) == (3, 3, 0, 3)
-        right = PageGeometry(105, 148, 3, binding_bleed_mm=0, binding="right")
-        assert right.bleeds_mm(1) == (3, 3, 0, 3) and right.bleeds_mm(2) == (0, 3, 3, 3)
-
     def test_a_correct_interior_is_clean(self):
         assert (
             core_findings(

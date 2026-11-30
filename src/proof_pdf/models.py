@@ -1,7 +1,7 @@
 """Typed values shared across the PDF verification checks.
 
 A :class:`Finding` is one thing a check noticed; a :class:`Profile` is what a
-file is being held to (a veraPDF PDF/A flavour plus the optional PDF/X-4,
+file is being held to (a PDF/A flavour plus the optional PDF/X-4,
 geometry and colour layers); a :class:`FileReport` collects everything found in
 one file.
 
@@ -15,11 +15,6 @@ import pathlib
 
 MM_PER_IN = 25.4
 PT_PER_IN = 72.0
-
-
-def mm_to_pt(mm: float) -> float:
-    """Millimetres as PDF user-space points."""
-    return mm / MM_PER_IN * PT_PER_IN
 
 
 def pt_to_mm(pt: float) -> float:
@@ -81,25 +76,14 @@ class PageGeometry:
     binding_bleed_mm: float | None = None  # on the binding edge; None means the same as bleed_mm
     binding: str = "left"  # the binding edge of page 1, "left" or "right"; the other side on page 2, and so on
 
-    def bleeds_mm(self, page: int) -> tuple[float, float, float, float]:
-        """The bleed expected on (left, bottom, right, top) of the 1-based *page*: the binding edge alternates."""
-        binding = self.bleed_mm if self.binding_bleed_mm is None else self.binding_bleed_mm
-        left_binds = (self.binding == "left") == (page % 2 == 1)
-        return (
-            binding if left_binds else self.bleed_mm,
-            self.bleed_mm,
-            self.bleed_mm if left_binds else binding,
-            self.bleed_mm,
-        )
-
 
 @dataclasses.dataclass(frozen=True)
 class Profile:
     """What a PDF is checked against.
 
-    *pdfa* runs veraPDF against *flavour*, a PDF/A flavour string (``2b``, ``2a``, ``2u``, ...) passed through
-    verbatim; *tac* measures peak ink with Ghostscript, against *max_tac*. Both are off unless asked for, since they
-    need those tools. *pdfx* toggles the PDF/X checks, at *pdfx_level* (``x4``, ``x4p``, ``x5g``, ``x5pg``, ``x5n``,
+    *pdfa* holds the file to PDF/A *flavour* (``2b``, ``2a``, ``2u``, ...), failing the rules veraPDF fails; *tac*
+    measures peak ink with Ghostscript, against *max_tac*. Both are off unless asked for. *pdfx* toggles the PDF/X
+    checks, at *pdfx_level* (``x4``, ``x4p``, ``x5g``, ``x5pg``, ``x5n``,
     ``x1a-2001``, ``x3-2002``, ``x1a-2003``, ``x3-2003``) or, when that is ``None``, at the PDF/X-1a or PDF/X-3 level
     the file claims, else PDF/X-4;
     *colour* toggles the ink-coverage / overprint / rich-black / colour-space

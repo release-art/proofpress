@@ -14,10 +14,14 @@ pub(crate) mod jpx;
 pub(crate) mod lab;
 pub(crate) mod labels;
 pub(crate) mod program;
-pub(crate) mod pyfmt;
 pub(crate) mod raster;
 pub(crate) mod rect;
 pub(crate) mod sfnt;
 pub(crate) mod text;
 pub(crate) mod url;
 pub(crate) mod xmp;
+
+/// `x` rounded to `places` decimals: the nearest decimal on the exact binary value, ties to even.
+pub(crate) fn round(x: f64, places: usize) -> f64 {
+    format!("{x:.places$}").parse().unwrap_or(x)
+}

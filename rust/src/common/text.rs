@@ -13,7 +13,7 @@ const HIGH: [u16; 33] = [
 ];
 
 /// One `PDFDocEncoding` byte as a character, or `None` where the encoding leaves it undefined.
-fn pdf_doc(b: u8) -> Option<char> {
+pub(crate) fn pdf_doc(b: u8) -> Option<char> {
     let code = match b {
         0x09 | 0x0A | 0x0D | 0x20..=0x7E | 0xA1..=0xAC | 0xAE..=0xFF => u16::from(b),
         0x18..=0x1F => LOW.get(usize::from(b - 0x18)).copied().unwrap_or(0),

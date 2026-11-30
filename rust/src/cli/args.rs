@@ -1,9 +1,13 @@
 //! The command line's arguments, as clap reads them. The `verify` options keep the Python command's names; PDF/A and
-//! peak ink are opt-in (`--pdfa`, `--tac`), since they need veraPDF and Ghostscript, and `--pdfx` takes a level.
+//! peak ink are opt-in (`--pdfa`, `--tac`), and `--pdfx` takes a level. `--tac` needs Ghostscript, and `--verapdf` has
+//! veraPDF itself judge PDF/A.
 
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
+
+pub(crate) use crate::checks::{Binding, ColourMode};
+use crate::findings::Level;
 
 /// Verify and proof print PDFs (PDF/X-4, PDF/A and the print checks).
 #[derive(Debug, Parser)]
@@ -28,47 +32,11 @@ pub(crate) enum Command {
     Verify(Box<Verify>),
 }
 
-/// The job's colour model.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub(crate) enum ColourMode {
-    #[default]
-    Cmyk,
-    Rgb,
-    Gray,
-}
-
-/// The bound edge of page 1.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub(crate) enum Binding {
-    #[default]
-    Left,
-    Right,
-}
-
 /// Whether a PDF/X-5 target that is another version of the document a reference names is accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub(crate) enum TargetVersions {
     Accept,
     Reject,
-}
-
-/// The PDF/X level `--pdfx` holds files to.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, ValueEnum)]
-pub(crate) enum Pdfx {
-    #[default]
-    X4,
-    X4p,
-    X5g,
-    X5pg,
-    X5n,
-    #[value(name = "x1a-2001")]
-    X1a2001,
-    #[value(name = "x3-2002")]
-    X32002,
-    #[value(name = "x1a-2003")]
-    X1a2003,
-    #[value(name = "x3-2003")]
-    X32003,
 }
 
 /// The `verify` command's options.
@@ -85,7 +53,7 @@ pub(crate) struct Verify {
     /// Files to verify at once [default: 4].
     #[arg(long, short, value_parser = clap::value_parser!(u64).range(1..))]
     pub(crate) jobs: Option<u64>,
-    /// veraPDF executable [default: verapdf].
+    /// Validate PDF/A with this veraPDF executable, not the built-in checks.
     #[arg(long)]
     pub(crate) verapdf: Option<String>,
     /// Ghostscript executable [default: gs].
@@ -118,19 +86,35 @@ pub(crate) struct Verify {
     pub(crate) legacy_text: LegacyText,
 }
 
+impl Verify {
+    /// The first option set for an opt-in layer that is off, as (option, the layer's switch, the layer). The tool
+    /// paths and `--timeout` are left out: a shared config names them once for runs with and without the layers.
+    pub(crate) fn idle(&self, set: impl Fn(&str) -> bool) -> Option<(&'static str, &'static str, &'static str)> {
+        let l = &self.layers;
+        [
+            ("flavour", l.flavour.is_some() && !l.pdfa, "pdfa", "PDF/A"),
+            ("max-tac", l.max_tac.is_some() && !l.tac, "tac", "total ink"),
+            ("warn-tac", l.warn_tac.is_some() && !l.tac, "tac", "total ink"),
+        ]
+        .into_iter()
+        .find(|(option, idle, _, _)| *idle && set(option))
+        .map(|(option, _, switch, layer)| (option, switch, layer))
+    }
+}
+
 /// Which layers run: the PDF/X level, PDF/A and peak ink.
 #[derive(Debug, Default, Args)]
 pub(crate) struct Layers {
     /// PDF/X level to hold the files to.
     #[arg(long, value_enum)]
-    pub(crate) pdfx: Option<Pdfx>,
+    pub(crate) pdfx: Option<Level>,
     /// Skip the PDF/X checks.
     #[arg(long, conflicts_with = "pdfx")]
     pub(crate) no_pdfx: bool,
-    /// Run veraPDF's PDF/A validation (needs veraPDF).
+    /// Hold the files to PDF/A too, as veraPDF does.
     #[arg(long, overrides_with = "no_pdfa")]
     pub(crate) pdfa: bool,
-    /// veraPDF PDF/A flavour: 2b, 2a, 2u, 1b, 3b, 4...
+    /// PDF/A flavour: 1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u, 4, 4e or 4f [default: 2b].
     #[arg(long)]
     pub(crate) flavour: Option<String>,
     /// Measure peak ink with Ghostscript (needs Ghostscript).

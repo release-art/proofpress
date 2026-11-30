@@ -125,12 +125,29 @@ impl Dict {
     }
 }
 
+impl Value {
+    /// An integer or a real, as f64.
+    pub(crate) fn number(&self) -> Option<f64> {
+        match *self {
+            #[expect(clippy::cast_precision_loss, reason = "PDF integers are far below 2^53")]
+            Value::Integer(i) => Some(i as f64),
+            Value::Real(r) => Some(r),
+            _ => None,
+        }
+    }
+}
+
 impl Object {
     pub(crate) fn integer(&self) -> Option<i64> {
         match self.value {
             Value::Integer(i) => Some(i),
             _ => None,
         }
+    }
+
+    /// An integer or a real, as f64.
+    pub(crate) fn number(&self) -> Option<f64> {
+        self.value.number()
     }
 
     pub(crate) fn name(&self) -> Option<&[u8]> {
@@ -307,7 +324,10 @@ mod tests {
         assert_eq!(a[0].integer(), Some(1));
         assert_eq!(a[1].value, Value::Real(2.5));
         assert_eq!(a[2].value, Value::String(b"x".to_vec(), Form::Literal));
-        assert_eq!(a[3].value, Value::String(b"A".to_vec(), Form::Hex));
+        assert_eq!(
+            a[3].value,
+            Value::String(b"A".to_vec(), Form::Hex { odd: false, bad: false })
+        );
         assert_eq!(a[4].name(), Some(&b"N m"[..]));
         assert_eq!(
             (a[5].value.clone(), a[6].value.clone(), a[7].value.clone()),

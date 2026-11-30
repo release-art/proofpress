@@ -5,10 +5,10 @@
 //! uniform size), the bleed the `/BleedBox`; boxes are read with their corners in order, and a box that is not four
 //! numbers is absent. Sizes are compared in millimetres, offsets in points.
 
-use super::{Geometry, Settings};
+use super::{Binding, Geometry, Settings};
 use crate::common::icc;
-use crate::common::pyfmt::{g, repr};
 use crate::common::rect::{Rect, rect};
+use crate::common::round;
 use crate::common::text;
 use crate::document::{Document, Object, Page, Value};
 use crate::findings::{
@@ -82,7 +82,7 @@ impl Geometry {
     /// binding edge, left on odd pages when binding on the left, takes the binding bleed when one is given.
     pub(super) fn bleeds_mm(&self, page: usize) -> [f64; 4] {
         let binding = self.binding_bleed_mm.unwrap_or(self.bleed_mm);
-        let left_binds = (self.binding == "left") == (page % 2 == 1);
+        let left_binds = (self.binding == Binding::Left) == (page % 2 == 1);
         let (left, right) = if left_binds {
             (binding, self.bleed_mm)
         } else {
@@ -124,8 +124,7 @@ pub(super) fn geometry(doc: &Document, settings: &Settings) -> Vec<Finding> {
         {
             let message = format!(
                 "finished size is {w:.2} x {h:.2} mm, expected {} x {} mm",
-                g(geometry.trim_w_mm),
-                g(geometry.trim_h_mm)
+                geometry.trim_w_mm, geometry.trim_h_mm
             );
             out.push(on_page(GEOMETRY, i, message));
         }
@@ -156,9 +155,9 @@ pub(super) fn bleed(doc: &Document, settings: &Settings) -> Vec<Finding> {
         let got: Vec<String> = offsets.iter().map(|o| format!("{:.2}", pt_to_mm(*o))).collect();
         let uniform = wants.iter().all(|w| w.to_bits() == wants[0].to_bits());
         let expected = if uniform {
-            format!("{} mm on every side", g(geometry.bleed_mm))
+            format!("{} mm on every side", geometry.bleed_mm)
         } else {
-            format!("{} mm", wants.map(g).join(", "))
+            format!("{} mm", wants.map(|b| b.to_string()).join(", "))
         };
         let message = format!(
             "bleed is {} mm (left, bottom, right, top), expected {expected}",
@@ -230,10 +229,10 @@ fn uniform(doc: &Document, settings: &Settings) -> (Vec<Finding>, Vec<Finding>) 
         if (size.0 - first.0).abs() > UNIFORM_TOLERANCE_MM || (size.1 - first.1).abs() > UNIFORM_TOLERANCE_MM {
             let message = format!(
                 "the page is {} x {} mm but the first page is {} x {} mm",
-                g(size.0),
-                g(size.1),
-                g(first.0),
-                g(first.1)
+                round(size.0, 1),
+                round(size.1, 1),
+                round(first.0, 1),
+                round(first.1, 1)
             );
             sizes.push(on_page(PAGE_SIZE, i + 1, message));
         }
@@ -283,7 +282,7 @@ pub(super) fn output_condition(doc: &Document, settings: &Settings) -> Vec<Findi
         .filter_map(|i| doc.resolve(i)?.dict())
         .collect();
     if intents.is_empty() {
-        let message = format!("no output intent to compare with the expected {}", repr(expected));
+        let message = format!("no output intent to compare with the expected {expected:?}");
         return vec![Finding::new(OUTPUT_CONDITION, message)];
     }
     let wanted = expected.to_lowercase();
@@ -316,8 +315,8 @@ pub(super) fn output_condition(doc: &Document, settings: &Settings) -> Vec<Findi
                 .unwrap_or_else(|| "unnamed".to_owned()),
         );
     }
-    let named: Vec<String> = named.iter().map(|n| repr(n)).collect();
-    let message = format!("the output intent is {}, expected {}", named.join(", "), repr(expected));
+    let named: Vec<String> = named.iter().map(|n| format!("{n:?}")).collect();
+    let message = format!("the output intent is {}, expected {expected:?}", named.join(", "));
     vec![Finding::new(OUTPUT_CONDITION, message)]
 }
 
@@ -360,7 +359,7 @@ mod tests {
     }
 
     /// A 1 by 2 inch trim with 1/8 inch bleed: 72 by 144 points, 9 points of bleed.
-    fn card(binding: Option<f64>, side: &str) -> Params {
+    fn card(binding: Option<f64>, side: Binding) -> Params {
         Params {
             geometry: Some(Geometry {
                 trim_w_mm: 25.4,
@@ -368,7 +367,7 @@ mod tests {
                 bleed_mm: 3.175,
                 tolerance_mm: 0.25,
                 binding_bleed_mm: binding,
-                binding: side.to_owned(),
+                binding: side,
             }),
             ..Params::default()
         }
@@ -394,7 +393,7 @@ mod tests {
         let runs: [Run; 3] = [geometry, bleed, centring];
         let msg = |page: u32, m: &str| (Some(page), m.to_owned());
         assert_eq!(
-            found(&doc, card(None, "left"), &runs),
+            found(&doc, card(None, Binding::Left), &runs),
             [
                 msg(2, "finished size is 28.22 x 28.22 mm, expected 25.4 x 50.8 mm"),
                 msg(
@@ -409,7 +408,7 @@ mod tests {
         );
         let bound = paged(&[(good, "")], "", &[]);
         assert_eq!(
-            found(&bound, card(Some(0.0), "right"), &runs),
+            found(&bound, card(Some(0.0), Binding::Right), &runs),
             [
                 msg(
                     1,
@@ -503,7 +502,7 @@ mod tests {
         };
         assert_eq!(
             condition("", "FOGRA39"),
-            ["no output intent to compare with the expected 'FOGRA39'"]
+            [r#"no output intent to compare with the expected "FOGRA39""#]
         );
         assert_eq!(
             condition("/OutputIntents [<< /DestOutputProfile 5 0 R >>]", "fogra39"),
@@ -518,7 +517,7 @@ mod tests {
                 "/OutputIntents [7 99 0 R << /OutputConditionIdentifier /SWOP /Info 5 >> << /Info (\\237) >> << /DestOutputProfile << >> >>]",
                 "FOGRA39"
             ),
-            ["the output intent is '/SWOP', '\\x9f', 'unnamed', expected 'FOGRA39'"]
+            [r#"the output intent is "/SWOP", "\u{9f}", "unnamed", expected "FOGRA39""#]
         );
         assert_eq!(
             found(&paged(&[("", "")], "", &[]), Params::default(), &[output_condition]),

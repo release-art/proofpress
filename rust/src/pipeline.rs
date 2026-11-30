@@ -71,7 +71,7 @@ pub fn publish<E>(event: &E, observers: &mut [&mut dyn Listener<E>], readers: &m
 /// verdict: the scope becomes a gap, or the file is refused when the limit is file-wide.
 ///
 /// ponytail: the defaults are chosen to pass every file in the corpus, not measured; strings, names, images, graphs and
-/// content have no limit yet.
+/// operators per content have no limit yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     /// Arrays and dictionaries nested inside one direct object.
@@ -82,8 +82,18 @@ pub struct Limits {
     pub xref_sections: usize,
     /// Indirect objects in the file.
     pub objects: usize,
-    /// Files a PDF/X-5 file set follows references through, the file itself not counted (X5-Q13).
+    /// Files a PDF/X-5 file set follows references through, the file itself not counted (X5-Q13); PDF/A files embedded
+    /// one in the other are followed as deep.
     pub target_depth: usize,
+    /// Graphics states one content (a page's streams read as one, or one form, pattern or glyph) has saved with `q`
+    /// and not restored. Real files nest tens at most; each saved state is a copy of the whole graphics state.
+    pub saved_states: usize,
+    /// Operands waiting for an operator in a content; no operator takes more than 33 (`scn` in a 32-component space).
+    pub operands: usize,
+    /// Read past what veraPDF reads past, for the checks that follow it: damaged stream data, a character in a
+    /// hexadecimal string that is not a digit, an inline image whose length cannot be told, an object number beyond
+    /// `/Size` or that is not the one its cross-reference entry gives.
+    pub lenient: bool,
 }
 
 impl Default for Limits {
@@ -94,6 +104,9 @@ impl Default for Limits {
             xref_sections: 1000,
             objects: 10_000_000,
             target_depth: 16,
+            saved_states: 4096,
+            operands: 4096,
+            lenient: false,
         }
     }
 }

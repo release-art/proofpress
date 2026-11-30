@@ -48,3 +48,19 @@ def vector_pieces(data: bytes, requests: str) -> tuple[str, list[bytes]]:
     returned with it. Raises ``UnreadablePdfError`` for a file that cannot be read and ``ValueError`` for requests
     that are not of the right shape.
     """
+
+def find_config(start: str) -> str | None:
+    """The config file ``proof-pdf`` reads when none is named: the nearest ``proof-pdf.toml``, or ``pyproject.toml``
+    with a ``[tool.proof-pdf]`` table, from ``start`` upwards; ``None`` when there is none."""
+
+def config_tables(path: str, profile: str | None = None) -> str:
+    """Every command's table in the config file at ``path``, with ``profile``'s chain merged over it, as JSON.
+
+    Raises ``ValueError`` for a file that cannot be read, or a schema, table or profile it does not know.
+    """
+
+def targets(paths: list[str], exclude: list[str] = ...) -> list[str]:
+    """The PDFs ``paths`` name, as ``verify`` expands them: a directory gives every PDF beneath it, sorted, but those
+    whose path relative to it matches an ``exclude`` glob; a file is taken as given. Each once, in order. Raises
+    ``ValueError`` for a glob that is not one.
+    """

@@ -27,7 +27,7 @@ fn evaluate_at(doc: &Document, function: &Object, inputs: &[f64], depth: usize) 
         clippy::cast_possible_truncation,
         reason = "a function type is truncated to a whole number"
     )]
-    let kind = number(doc, dict.get(b"FunctionType")?)? as i64;
+    let kind = doc.number(dict.get(b"FunctionType")?)? as i64;
     let domain = numbers(doc, dict.get(b"Domain")?)?;
     // Each input clamped to its interval of the domain, with the interval.
     let x: Vec<(f64, [f64; 2])> = inputs
@@ -57,17 +57,8 @@ fn evaluate_at(doc: &Document, function: &Object, inputs: &[f64], depth: usize) 
     )
 }
 
-fn number(doc: &Document, object: &Object) -> Option<f64> {
-    match doc.resolve(object)?.value {
-        #[expect(clippy::cast_precision_loss, reason = "function parameters far below 2^53")]
-        Value::Integer(n) => Some(n as f64),
-        Value::Real(r) => Some(r),
-        _ => None,
-    }
-}
-
 fn numbers(doc: &Document, object: &Object) -> Option<Vec<f64>> {
-    doc.resolve(object)?.array()?.iter().map(|o| number(doc, o)).collect()
+    doc.resolve(object)?.array()?.iter().map(|o| doc.number(o)).collect()
 }
 
 /// `x` to the power `exponent`, as Python's `**` gives a real result; `None` where it raises or gives a complex one.
@@ -82,7 +73,7 @@ fn power(x: f64, exponent: f64) -> Option<f64> {
 fn exponential(doc: &Document, dict: &Dict, x: f64) -> Option<Vec<f64>> {
     let c0 = dict.get(b"C0").map_or(Some(vec![0.0]), |c| numbers(doc, c))?;
     let c1 = dict.get(b"C1").map_or(Some(vec![1.0]), |c| numbers(doc, c))?;
-    let scale = power(x, number(doc, dict.get(b"N")?)?)?;
+    let scale = power(x, doc.number(dict.get(b"N")?)?)?;
     (c0.len() == c1.len()).then(|| c0.iter().zip(&c1).map(|(a, b)| a + scale * (b - a)).collect())
 }
 
@@ -115,7 +106,7 @@ fn data(doc: &Document, function: &Object) -> Option<Vec<u8>> {
 /// A whole number from a function's integer parameters; a real is truncated.
 fn whole(doc: &Document, object: &Object) -> Option<i64> {
     #[expect(clippy::cast_possible_truncation, reason = "a size is truncated to a whole number")]
-    number(doc, object).filter(|n| n.is_finite()).map(|n| n as i64)
+    doc.number(object).filter(|n| n.is_finite()).map(|n| n as i64)
 }
 
 /// The nearest sample (no interpolation): exact at the tints a spot colour is asked about, 0 and 1.

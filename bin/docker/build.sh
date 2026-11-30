@@ -8,7 +8,7 @@ bin/docker/base-digests.sh
 for target in "${@:-lualatex lualatex-python full}"; do
     for t in $target; do
         docker buildx build --target "$t" --load ${CACHE[@]+"${CACHE[@]}"} \
-            --build-arg VERSION="$PKG_VERSION" --build-arg REVISION="$REVISION" --build-arg PKG_VERSION="$PKG_VERSION" \
+            --build-arg VERSION="$PKG_VERSION" --build-arg REVISION="$REVISION" \
             -t "releaseart/$t:local" .
     done
 done

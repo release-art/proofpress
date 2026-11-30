@@ -33,7 +33,7 @@ RUN tlmgr option repository ${TL_REPO} \
 
 # ---- veraPDF ----------------------------------------------------------------------
 FROM ${DEBIAN_IMAGE} AS verapdf
-ARG VERAPDF_VERSION=1.30.2
+ARG VERAPDF_VERSION=1.30.4
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip openjdk-21-jre-headless \
  && rm -rf /var/lib/apt/lists/*
 COPY docker/verapdf-auto-install.xml /tmp/auto-install.xml
@@ -56,12 +56,12 @@ RUN cd /tmp && rustup toolchain install && rustup default "$(sed -n 's/^channel 
 RUN pip install --no-cache-dir pdm
 WORKDIR /app
 # The release workflow passes the tag; there is no .git in the build context to read it from.
-ARG PKG_VERSION=0.0.0
+ARG VERSION=0.0.0
 COPY pyproject.toml pdm.lock README.md LICENSE NOTICE /app/
 COPY rust /app/rust
 COPY bin/rust/set-version.sh /app/bin/rust/set-version.sh
 COPY src /app/src
-RUN bin/rust/set-version.sh "${PKG_VERSION}"
+RUN bin/rust/set-version.sh "${VERSION}"
 
 # ---- proof-pdf's venv, from the lockfile ------------------------------------------
 FROM builder AS app
@@ -129,6 +129,7 @@ RUN pdm install --frozen-lockfile --dev
 FROM full AS test
 COPY --from=test-venv /app /app
 COPY tests /app/tests
+COPY bin/suites/pdfa.py /app/bin/suites/pdfa.py
 WORKDIR /app
 ENTRYPOINT ["pytest"]
 CMD ["-q", "-p", "no:cacheprovider"]
