@@ -6,12 +6,12 @@ Issues and pull requests are welcome.
 pdm install
 git config core.hooksPath .githooks   # the pre-commit hook runs the checks below
 bin/autoformat.sh                     # ruff format, ruff check --fix, pyright
-bin/test.sh                           # pytest with coverage
+bin/test.sh                           # rebuild the Rust core, then pytest with coverage
 ```
 
 - `pdm install` builds the Rust core (`rust/`) into the extension `proof_pdf._internal._core` with maturin, so it needs
-  `rustup` too; the toolchain is the one pinned in `rust/rust-toolchain.toml`. Rebuild after changing Rust with
-  `pdm install` again.
+  `rustup` too; the toolchain is the one pinned in `rust/rust-toolchain.toml`. `bin/test.sh`
+  rebuilds it first; before running pytest directly, run `pdm install` again after changing Rust.
 - Code is formatted and linted with ruff, type-checked with pyright (0 errors), and runs on Python 3.11 and later (development is on 3.15; ruff and
   pyright hold the code to 3.11, and CI tests 3.11 and 3.15). The wheel is one `abi3` build per platform.
 - The Rust core lives in `rust/`. Install `rustup` (the toolchain version is
