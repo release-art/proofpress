@@ -1,7 +1,7 @@
 # releaseart/lualatex-python
 
 Everything [`proof-pdf`](https://github.com/release-art/proofpress#proof-pdf) needs except `proof-pdf` itself: Python, LuaLaTeX
-(the same TeX Live tree as [`releaseart/lualatex`](https://hub.docker.com/r/releaseart/lualatex)), Ghostscript and veraPDF with a JRE.
+(the same TeX Live tree as [`releaseart/lualatex`](https://hub.docker.com/r/releaseart/lualatex)) and Ghostscript.
 A base for images that `pip install proof-pdf` or your own packages. Want the CLI preinstalled? Use
 [`releaseart/full`](https://hub.docker.com/r/releaseart/full).
 

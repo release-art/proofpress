@@ -141,7 +141,7 @@ class TestOffendingFiles:
         assert (code, record["verdict"]) == (2, "refused")
         assert any(check.startswith("file.") for check in _checks(record))
         [pdfa_message] = _messages(record, "pdfa")
-        assert "valid PDF" in pdfa_message and "Final field" not in pdfa_message  # no JVM noise
+        assert pdfa_message == "PDF/A-2b cannot be judged: no startxref and offset in the last 1024 bytes"
 
 
 class TestOutputIntentHint:

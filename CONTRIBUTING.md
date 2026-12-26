@@ -52,7 +52,7 @@ bin/test.sh                           # pytest with coverage
 - PDF/A follows veraPDF, not the standards: its profiles are in `rust/profiles/`, evaluated over the object model in
   `rust/src/pdfa/`. `tests/fixtures/build_pdfa.py` builds the test files, `bin/suites/pdfa.sh --record` writes the rules a real
   veraPDF fails them for at every flavour to `tests/fixtures/pdfa/expected.json`, and the Rust test `rust/tests/pdfa.rs` holds
-  the checks to that; the image holds the file to the veraPDF it carries. `bin/suites/pdfa.sh PATH` or `--set NAME` compares the
+  the checks to that; `bin/docker/test.sh` holds the file to a real veraPDF. `bin/suites/pdfa.sh PATH` or `--set NAME` compares the
   two on any PDFs. Where veraPDF and ISO 19005 differ, follow veraPDF and add a row to `docs/interpretations.md`. veraPDF's
   code is GPL or MPL: read it to learn what a property means, never copy it.
 - PDF/X rules are checks in `rust/checks.toml` and code in `rust/src/checks/`; a clause is only filled in from the

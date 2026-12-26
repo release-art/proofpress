@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `--pdfa` no longer runs veraPDF. `--verapdf PATH` (or `verapdf` in the config) does, in place of the built-in rules; the
   `verapdf` default is now none.
-- The images carry veraPDF 1.30.4.
+- `releaseart/full` and `releaseart/lualatex-python` no longer carry veraPDF or Java, which nothing in them needs. An image that
+  calls `verapdf` has to install it.
 
 ### Fixed
 
