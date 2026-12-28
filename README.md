@@ -60,6 +60,7 @@ proof-pdf verify job/ --trim-mm 105x148 --bleed-mm 3 --exclude '*_preview.pdf'
 proof-pdf verify job/ --exempt 'manual.pdf=internal docs, never printed'   # listed with the reason, never fails
 proof-pdf verify job/ --k-only-text       # house rule: text is K-only
 proof-pdf verify card.pdf --json          # machine-readable findings, for CI
+proof-pdf verify report.pdf --no-pdfx --pdfa --flavour 2b   # PDF/A alone, as veraPDF judges it
 proof-pdf preview card.pdf --dpi 150
 proof-pdf --version                       # version, plus the commit when built from an image
 ```
@@ -180,6 +181,19 @@ The print checks:
 | `object.damaged` | Every object reachable from the trailer can be read | error |
 | `object.dangling-reference` | References point at objects that exist | warning |
 <!-- /checks -->
+
+### How it is tested
+
+| Compared with veraPDF 1.30.4 | Files | Result |
+|---|---|---|
+| Public PDF/A suites (veraPDF corpus, Isartor, TWG, BFO) | 2,487 | Both give the author's verdict on every file |
+| PDFs from the wild, at PDF/A-2b | 43,913 that veraPDF judges | Same verdict on every file; the same failed rules on all but 5 of the 42,926 proof-pdf can read |
+
+proof-pdf uses veraPDF's published rules, so this shows that it matches veraPDF, not that it is a second opinion. It needs no Java,
+and checks a single file in under 0.01 s where veraPDF takes about half a second.
+
+Behind it are over 1,400 tests, 824 PDFs built for them, and a private set of 44,608 more PDFs, which neither the PDF/A nor the PDF/X
+checks crash or hang on. The full figures, their limits and how to repeat them are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ### Proofing
 

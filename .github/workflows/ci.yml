@@ -82,7 +82,7 @@ jobs:
           clean/Scripts/proof-pdf --version
 
   suites:
-    # Opt-in: runs the Ghent/Altona calibration over files fetched at run time (they cannot be committed).
+    # Opt-in: runs the Altona calibration over files fetched at run time (they cannot be committed).
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -1,7 +1,7 @@
 # releaseart/full
 
 [`releaseart/lualatex`](https://hub.docker.com/r/releaseart/lualatex) plus Ghostscript and the
-[`proof-pdf`](https://github.com/release-art/proofpress#proof-pdf) CLI, which holds print PDFs to PDF/X-4 and PDF/A.
+[`proof-pdf`](https://github.com/release-art/proofpress#proof-pdf) CLI, which holds print PDFs to PDF/X and PDF/A.
 The entrypoint is `proof-pdf`.
 
 ```zsh

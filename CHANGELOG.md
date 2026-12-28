@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 ### Added
 
 - PDF/A is built in: `--pdfa` holds a file to veraPDF 1.30's rules at all eleven flavours (1a to 4f) without veraPDF or Java,
@@ -343,7 +345,8 @@ First release.
 - Weekly Docker image builds, with `:latest`, `:tl2025` and a `:<version>` tag per release. Each image records its
   commit, and `proof-pdf --version` shows it.
 
-[Unreleased]: https://github.com/release-art/proofpress/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/release-art/proofpress/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/release-art/proofpress/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/release-art/proofpress/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/release-art/proofpress/compare/v0.3.8...v0.4.0
 [0.3.8]: https://github.com/release-art/proofpress/compare/v0.3.7...v0.3.8

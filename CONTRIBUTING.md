@@ -59,8 +59,8 @@ bin/test.sh                           # rebuild the Rust core, then pytest with 
   standard itself. Each negative fixture carries one defect. Where a clause is unclear, the reading goes in
   `docs/interpretations.md` under an id the code cites (`X4-Q3`); a changed expectation is either our bug, a file that
   does not conform, or a changed reading there.
-- Calibration against the free Ghent and Altona test suites: `bin/suites/fetch.sh` downloads them (they may not be
-  redistributed, so they are never committed) and `pdm run pytest tests/test_proof_pdf/test_suites.py` checks each file
+- Calibration against the free Altona test suite: `bin/suites/fetch.sh` downloads it (it may not be
+  redistributed, so it is never committed) and `pdm run pytest tests/test_proof_pdf/test_suites.py` checks each file
   raises exactly the checks in `tests/fixtures/suites/expected.toml`. The tests skip without the files; CI runs them by
   manual dispatch. A new finding on these files is a false positive to fix, or a line in `expected.toml` saying why not.
 - `bin/suites/pdfx.sh` runs the Rust engine over `proof-pdf-test-db` (its `expectations/pdfx.toml`, plus any `--set`), each

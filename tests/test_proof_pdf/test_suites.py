@@ -1,4 +1,4 @@
-"""The Ghent and Altona test suites: nothing crashes, and each file raises exactly the checks in ``expected.toml``.
+"""The Altona test suite: nothing crashes, and each file raises exactly the checks in ``expected.toml``.
 
 The suites are valid PDF/X-4 files built to exercise a RIP, so every finding is either the file doing its job or a
 false positive of ours. They are not redistributable: ``bin/suites/fetch.sh`` downloads them into a git-ignored
