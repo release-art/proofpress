@@ -1,6 +1,6 @@
 # Benchmarks
 
-What proof-pdf is tested on, and how its PDF/A verdicts compare with veraPDF's. Measured on 28 December 2026: the code of 0.6.0
+What proof-pdf is tested on, and how its PDF/A verdicts compare with those of veraPDF and Apache PDFBox Preflight. Measured on 28 December 2026: the code of 0.6.0
 against veraPDF 1.30.4, on an Apple M4 Pro.
 
 ## PDF/A: the public test suites
@@ -23,9 +23,26 @@ Each file in these suites was made to pass or fail PDF/A, and its author says wh
 - Left out of the veraPDF corpus: its PDF/UA and ISO 32000 files, which are not about PDF/A; ten files whose verdict its authors have not
   settled; and its copy of Isartor, counted once.
 
+### With PDFBox Preflight, at PDF/A-1b
+
+[Apache PDFBox](https://pdfbox.apache.org) Preflight 3.0.8 judges PDF/A-1b only, so this is the 806 files above that are for it:
+
+| Suite | Files | proof-pdf right | veraPDF right | Preflight right |
+|---|---|---|---|---|
+| veraPDF corpus, must fail | 306 | 306 | 306 | 279 |
+| veraPDF corpus, must pass | 263 | 263 | 263 | 80 |
+| Isartor, must fail | 204 | 204 | 204 | 204 |
+| TWG, must fail | 17 | 17 | 17 | 13 |
+| TWG, must pass | 16 | 16 | 16 | 14 |
+| **Total** | **806** | **806** | **806** | **590** |
+
+- **One rule explains most of the gap.** 165 of the 185 files Preflight fails wrongly end a stream's data with a lone carriage
+  return, which PDF counts as an end of line and Preflight does not accept. Without that rule it would be right on 755.
+- It passes 31 files that must fail.
+
 ## PDF/A: PDFs from the wild
 
-Test suites are small and tidy, so both tools also ran over our whole test base at PDF/A-2b: 44,608 distinct PDFs (11 GB).
+Test suites are small and tidy, so proof-pdf and veraPDF also ran over our whole test base at PDF/A-2b: 44,608 distinct PDFs (11 GB).
 
 | Outcome | Files |
 |---|---|
@@ -83,5 +100,6 @@ git clone https://github.com/veraPDF/veraPDF-corpus
 bin/suites/pdfa.sh veraPDF-corpus/PDF_A-2b --flavour 2b
 ```
 
-It lists each file the two fail for different rules. With `proof-pdf-test-db` checked out, `bin/suites/pdfa.sh --all` and
-`bin/suites/pdfx.sh --all` repeat the runs over the whole test base.
+It lists each file the two fail for different rules. Preflight ran as
+`java -jar preflight-app-3.0.8.jar FILE`, one file at a time. With `proof-pdf-test-db` checked out,
+`bin/suites/pdfa.sh --all` and `bin/suites/pdfx.sh --all` repeat the runs over the whole test base.

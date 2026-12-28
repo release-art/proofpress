@@ -187,6 +187,7 @@ The print checks:
 | Compared with veraPDF 1.30.4 | Files | Result |
 |---|---|---|
 | Public PDF/A suites (veraPDF corpus, Isartor, TWG, BFO) | 2,487 | Both give the author's verdict on every file |
+| PDF/A-1b files of those suites, with Apache PDFBox Preflight 3.0.8 too | 806 | proof-pdf and veraPDF right on 806, Preflight on 590 (755 but for [one rule](docs/benchmarks.md#with-pdfbox-preflight-at-pdfa-1b)) |
 | PDFs from the wild, at PDF/A-2b | 43,913 that veraPDF judges | Same verdict on every file; the same failed rules on all but 5 of the 42,926 proof-pdf can read |
 
 proof-pdf uses veraPDF's published rules, so this shows that it matches veraPDF, not that it is a second opinion. It needs no Java,

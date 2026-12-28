@@ -3,7 +3,7 @@
 | Document | What it is |
 |---|---|
 | [`interpretations.md`](interpretations.md) | How the checks read the standards where they are unclear, by the ids code and tests cite (`X4-Q3`, `L-Q2`, `A-Q1`) |
-| [`benchmarks.md`](benchmarks.md) | What proof-pdf is tested on, and how it compares with veraPDF |
+| [`benchmarks.md`](benchmarks.md) | What proof-pdf is tested on, and how it compares with veraPDF and PDFBox Preflight |
 | [`notes/rust-architecture.md`](notes/rust-architecture.md) | The Rust engine: tiers, the listener pipeline, events, damage, findings, and the code conventions |
 | [`../rust/CHECKS.md`](../rust/CHECKS.md) | Every check, generated from `rust/checks.toml` |
 | [`../CONTRIBUTING.md`](../CONTRIBUTING.md) | Toolchains, gates, and how to add a check |
