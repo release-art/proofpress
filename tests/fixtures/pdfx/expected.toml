@@ -15,7 +15,7 @@ expect = { "x4.filter.no-lzw" = "the page content is LZW-encoded (6.8)" }
 
 [x4-crypt-filter]
 levels = ["x4"]
-expect = { "x4.filter.no-crypt" = "the page content uses the Identity Crypt filter (6.8)", "content.damaged" = "and so the page content, under Crypt, cannot be decoded and read (ISO 32000-2 7.8.2)", "x4.pdf-reference.conforms" = "the same error, as not valid PDF (6.1.1)" }
+expect = { "x4.filter.no-crypt" = "the page content uses the Identity Crypt filter (6.8)" }
 
 [x4-filter-abbreviated]
 levels = ["x4"]

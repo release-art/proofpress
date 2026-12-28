@@ -30,7 +30,7 @@ class LoadedConfig:
     exempt: dict[str, str]  # glob -> reason, for ``verify_files(exemptions=...)``
     jobs: int
     timeout: float
-    verapdf_bin: str
+    verapdf_bin: str | None  # None: the built-in PDF/A checks
     gs_bin: str
     path: pathlib.Path | None  # the file that was read; None when none was found
 
@@ -126,7 +126,7 @@ def _loaded(table: dict[str, typing.Any], path: pathlib.Path | None) -> LoadedCo
         exempt={glob.strip(): reason.strip() for glob, reason in exempt_items},
         jobs=int(get("jobs", "j", default=DEFAULT_JOBS)),
         timeout=float(get("timeout", default=900.0)),
-        verapdf_bin=get("verapdf", "verapdf-bin", default="verapdf"),
+        verapdf_bin=get("verapdf", "verapdf-bin"),
         gs_bin=get("gs", "gs-bin", default="gs"),
         path=path,
     )

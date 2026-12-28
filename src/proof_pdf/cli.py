@@ -1,8 +1,7 @@
 """The ``proof-pdf`` subcommands -- hold a print PDF to PDF/X-4 + PDF/A.
 
-``verify`` wraps veraPDF and adds the PDF/X-4, geometry and colour checks
-veraPDF cannot make. ``preview`` rasterises pages with the page-box guides drawn
-on, so a geometry finding can be seen rather than only read.
+``verify`` runs the PDF/X, PDF/A, geometry and colour checks. ``preview`` rasterises pages with the page-box guides
+drawn on, so a geometry finding can be seen rather than only read.
 
 Both take files or directories; a directory expands to every PDF beneath it,
 minus anything matching ``--exclude`` (``core.expand_targets``).

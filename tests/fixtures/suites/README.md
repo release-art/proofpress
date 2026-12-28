@@ -1,6 +1,6 @@
 # External test suites (fetched, not vendored)
 
-`proof-pdf` is run over the free Ghent and Altona output-workflow test files to find false positives. These are valid
+`proof-pdf` is run over the free Altona output-workflow test files to find false positives. These are valid
 PDF/X-4 files built to exercise a RIP, not defective files, so a finding is either the patch doing its job or a bug here.
 They cannot show what `proof-pdf` misses.
 

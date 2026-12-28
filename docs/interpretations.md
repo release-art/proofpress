@@ -12,7 +12,8 @@ licensed and are not quoted here.
   gap, the file still fails, and reading inside a stream stops at the first damage.
 - A duplicate dictionary key (ISO 32000-2 7.3.7) is a warning, `syntax.duplicate-key`: real files that print correctly carry them.
 - Verifying never uses the network. Reference data (the ICC characterization registry's reference names) is built in, with its
-  source and date. veraPDF (`--pdfa`) and Ghostscript (`--tac`) run only when asked; a missing tool is a finding for its layer.
+  source and date. Ghostscript (`--tac`) and a veraPDF of your own (`--verapdf`) run only when asked; a missing tool is a finding
+  for its layer.
 - Total ink counts each spot colour as one ink at its tint, measured on Ghostscript's `tiffsep` plates.
 - Findings cite a clause; each check declares the clauses it may cite, checked against `rust/clauses/`.
 
@@ -136,6 +137,82 @@ Further readings:
   `x1a.spot.alternate-cmyk-or-gray` the alternates of every `Separation` and `DeviceN` they reach.
 - **Other rows**: `/TR2` fails whatever its value; at the 2001 and 2002 levels only the trim or art box must lie inside the crop
   box; a TrueType or OpenType program whose `OS/2` `fsType` restricts embedding warns.
+
+## PDF/A (ISO 19005), as veraPDF reads it
+
+`--pdfa` follows veraPDF 1.30.4, not the standard: the rules are veraPDF's published profiles (`rust/profiles/`), and a file fails
+the same ones. Where the two differ, veraPDF wins. The rows below are readings a reader of ISO 19005 would not expect.
+
+| Id | Topic | Reading |
+|---|---|---|
+| A-Q1 | `Crypt` parameters | A stream's first filter takes the first parameters; once there are any, a second filter takes none |
+| A-Q2 | Numbering of objects | An object is found by its cross-reference entry alone: a wrong header number, a number beyond `/Size` and a missing `endobj` pass |
+| A-Q3 | A wrong or missing `/Length` | The data ends at the first `endstream`, and 6.1.7.1 fails |
+| A-Q4 | A filter nobody knows | Fails 6.1.7.2; the data is empty, unless another filter follows. As many `/DecodeParms` as filters, or none |
+| A-Q5 | A colour space that is missing or cannot be read | Counts as `DeviceGray` |
+| A-Q6 | Same-named separations | Compared by the whole tint transform and alternate, key by key, streams byte by byte |
+| A-Q7 | Damaged page content | Read on past the damage as veraPDF reads it (`rust/src/content/loose.rs`): a stray `]` ends the content, and a content with damage inside an array or dictionary has no operators at all |
+| A-Q8 | Unused resources | Fonts, colour spaces and forms no content uses are not judged, except where a rule is about the dictionary itself |
+| A-Q9 | Embedded files | Must claim, and be, exactly 1b or 2b (part 4: also 4); a valid 1a, 2a or 2u file fails |
+| A-Q10 | `NeedAppearances` | Anything there that is not a boolean counts as true |
+| A-Q11 | Structure types | In parts 2 and 3 a standard type the role map sends to a type that is none fails; part 1 does not look |
+| A-Q12 | Associated files | Only those an `/AF` array lists; a single dictionary under `/AF` does not count |
+| A-Q13 | An XMP packet that is no XML | Repaired as veraPDF does (stray bytes are Windows-1252, control characters spaces); then refused, and if it is the catalog's, every other packet with it |
+| A-Q14 | Extension schemas | An `Alt` passes for a `Seq`, and the values of a closed choice are not checked |
+| A-Q15 | Dates in the metadata | Out-of-range numbers are clamped; an XMP date without a zone is UTC (veraPDF: the machine's own zone) |
+| A-Q16 | Abbreviated filter names on streams | `/Fl`, `/AHx` and the rest are filters nobody knows there (A-Q4) |
+| A-Q17 | Damaged Flate data | Read in steps of 2048 bytes: what the step that meets the damage gave is lost, unless it is the first. Data that only stops short is kept |
+| A-Q18 | LZW data | Read on after the end-of-data code. A code past the table counts as the next one; if more follow, what was read since the last end-of-data is lost |
+| A-Q19 | JPEG 2000 data | Read as the file holds it. With another filter in front it cannot be read, and 6.2.8.3 fails |
+| A-Q20 | An empty stream whose only end of line follows `stream` | Its real length is -1, so `/Length 0` fails 6.1.7.1 |
+| A-Q21 | Page box sides written as references | Not followed; they count as 0, so 6.1.13 fails |
+| A-Q22 | A `/ColorSpace` resource named after a device space | Replaces the device space in the page's own content. Nested content looks in its own resources, then takes the device space |
+| A-Q23 | Inherited and borrowed resources (6.2.2) | A device colour space is nobody's resource and never counts, whatever name led to it |
+| A-Q24 | Two keys that name one object | The one that Java's hash order puts first is judged |
+
+Fonts:
+
+- **What is judged**: glyphs shown, through the resources that first use a font in a rendering mode. Part 1 checks `/CharSet` and
+  `/CIDSet` against the glyphs shown only, and any part only the first 16,384 bytes of a `/CIDSet`.
+- **Presence of a glyph**: code 0 is always present, except in Type 3. `.notdef` is not present in Type 1 and is in CFF. A code
+  a custom CFF encoding leaves out has glyph 1.
+- **Encodings**: `/StandardEncoding` is no base encoding except for the standard 14 fonts. `/Differences` names must be in the
+  Adobe Glyph List; `uniXXXX` does not do. `.notdef` has the text U+0000. An `/Encoding` other than MacRoman, WinAnsi or a
+  dictionary makes a non-symbolic TrueType program unreadable. TrueType fonts that share a program and have direct `/Encoding`
+  dictionaries use the names of the first.
+- **Names**: a subset has six characters before the `+`, of any kind. A Type 0 font has its descendant's name. Without a
+  `/BaseFont` a `/FontFile3` is ignored.
+- **CMaps**: names have no `#` escapes. A `>` that closes nothing makes the whole CMap empty. Through
+  `usecmap` it has the other's single texts but not its ranges; through `/UseCMap` it has both.
+- **Type 1 programs**: only in binary form; hexadecimal and PFB cannot be read. The last `/Encoding` counts. All blanks before a
+  subroutine's data are skipped, even ones that belong to it. `/lenIV -1` programs are deciphered all the same. A glyph that
+  states no width is not there.
+- **CFF programs**: a real number without digits, in any DICT, makes the program unreadable.
+- **Type 3 widths** are compared without the `/FontMatrix`.
+
+Where we knowingly differ from veraPDF:
+
+- **Files our parser refuses** (a broken cross-reference, encryption) fail with "cannot be judged" in place of a list of rules.
+  veraPDF repairs some and lists what fails; nothing passes here that fails there.
+- **Files veraPDF gives no verdict on**, because it stops with an error of its own (loops among fields, structure elements, name
+  trees or colour spaces), are judged by the rules that can be. A file without pages fails.
+- **An object that cannot be read** fails the file ("cannot be confirmed"), whatever the rules say.
+- **Not copied**, as no real file is known to depend on it: veraPDF skips an inline image that directly follows another, reads
+  `<~...~>` in page content as ASCII85, and lets a second number after a dictionary's value into the operands.
+- **Limits of Java's XML parser** (200 attributes to an element, names of 1000 characters) are not ours. Elements nested more than
+  100 deep are refused by both.
+- **A cross-reference subsection whose first entry is `0000000000 65535 f`** keeps its numbers, as in qpdf. veraPDF takes it to
+  begin at object 0, whatever it says, and so judges outdated or wrong objects of sound files. Two real files show it.
+- **A CID-keyed CFF program whose top DICT names a `Private` DICT outside the data** cannot be read here (`read-fonts` refuses it),
+  so 6.2.11.4.1 fails; veraPDF never looks there. Two real files show it, and `x4.font.glyphs-present` fails for them too.
+- **An XMP element with the prefix `xml:`** makes the packet unreadable here (`roxmltree` does not know the prefix on elements),
+  so 6.6.2.1 fails; veraPDF reads it and fails the property (6.6.2.3.1). Two real files show it.
+- **Fonts, not copied**: PostScript around the lists of a CMap, more than 256 codespace ranges, and the predefined CMaps
+  `hayro-cmap` lacks (Adobe-\*-N, Adobe-KR-\*, 90pv-RKSJ-V, GBT-\*, GBTpc-\*, GB-H/V, UniAKR-\*, UniGB-UTF8/UTF32, KSCpc-EUC-V).
+  CFF widths can be a few hundredths of a unit off.
+- **The steps of A-Q17** can be a few bytes off, where a repeated run crosses the end of one.
+- **Certificates** in signatures are recognised by their outer structure.
+- **Embedded files** are followed 16 deep and within a budget of bytes; past that a file counts as not valid.
 
 ## Commands other than `verify`
 

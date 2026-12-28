@@ -84,7 +84,7 @@ impl Value {
 }
 
 /// The packet's text: UTF-8 unless a byte order mark says UTF-16 or UTF-32.
-fn decode(bytes: &[u8]) -> Option<String> {
+pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
     match bytes {
         [0, 0, 0xFE, 0xFF, rest @ ..] => utf32(units(rest, 4, true)?),
         [0xFF, 0xFE, 0, 0, rest @ ..] => utf32(units(rest, 4, false)?),

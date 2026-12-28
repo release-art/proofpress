@@ -1,4 +1,4 @@
-//! The external tools `verify` can ask for: veraPDF for PDF/A (`--pdfa`) and Ghostscript for peak ink (`--tac`).
+//! The external tools `verify` can ask for: veraPDF for PDF/A (`--pdfa --verapdf`) and Ghostscript for peak ink (`--tac`).
 //!
 //! Each runs in its own process group (a job object on Windows), killed if it outlives its timeout or the run; its
 //! output is read on threads as it comes. A tool that is not installed, fails, or times out leaves its check failed,
@@ -27,7 +27,7 @@ pub(crate) struct Verdict {
 }
 
 impl Verdict {
-    fn from(findings: Vec<Finding>) -> Self {
+    pub(crate) fn from(findings: Vec<Finding>) -> Self {
         let failed = findings.iter().any(|f| f.severity == Severity::Error);
         Self {
             findings,

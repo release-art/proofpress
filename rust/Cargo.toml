@@ -40,6 +40,8 @@ miniz_oxide = "0.9.1"
 png = { version = "0.18.1", optional = true }
 process-wrap = { version = "11", default-features = false, features = ["std", "process-group", "job-object", "kill-on-drop"], optional = true }
 pyo3 = { version = "0.30.1", features = ["abi3-py311"], optional = true }
+# The veraPDF profiles' tests use regular expressions; no Unicode tables, since JavaScript's classes are ASCII.
+regex = { version = "1.13", default-features = false, features = ["std"] }
 read-fonts = { version = "0.47.0", features = ["type1"] }
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }

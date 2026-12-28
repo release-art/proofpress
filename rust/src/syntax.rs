@@ -7,7 +7,7 @@
 //! tier 4 to frame; in [`Mode::Content`] a top-level keyword is an operator and a keyword inside an array or dictionary,
 //! a reference among them, is damage. After damage the parser stops: the rest of its scope is a gap.
 
-mod lexer;
+pub(crate) mod lexer;
 mod object;
 
 use crate::findings::{
@@ -16,7 +16,7 @@ use crate::findings::{
 
 pub(crate) use object::{Dict, Note, Object, Read, Value, read};
 
-pub(crate) use lexer::{Defect, Reason as LexReason, hex_bytes, is_white};
+pub(crate) use lexer::{Defect, Reason as LexReason, hex_bytes, is_regular, is_white, skip};
 use lexer::{Kind, Token};
 
 /// Which grammar to read.
@@ -33,8 +33,8 @@ pub(crate) enum Mode {
 pub(crate) enum Form {
     /// `( ... )`
     Literal,
-    /// `< ... >`
-    Hex,
+    /// `< ... >`, whether the number of characters was odd, and whether some were not digits (lenient parsers only).
+    Hex { odd: bool, bad: bool },
 }
 
 /// One event. Byte slices borrow the buffer and are still escaped: decode them with [`name_bytes`],
@@ -136,6 +136,7 @@ pub(crate) struct Parser<'a> {
     /// Tokens read ahead to recognise `n g R`.
     ahead: Vec<Token<'a>>,
     stopped: bool,
+    lenient: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -149,7 +150,14 @@ impl<'a> Parser<'a> {
             max_depth,
             ahead: Vec::new(),
             stopped: false,
+            lenient: false,
         }
+    }
+
+    /// The parser; when `lenient`, reading past hex strings with a bad digit and keywords as a dictionary's values.
+    pub(crate) fn lenient(mut self, lenient: bool) -> Self {
+        self.lenient = lenient;
+        self
     }
 
     /// Where the next token would be read from.
@@ -174,7 +182,7 @@ impl<'a> Parser<'a> {
         if !self.ahead.is_empty() {
             return Ok(Some(self.ahead.remove(0)));
         }
-        let token = lexer::next(self.buf, self.pos).map_err(|d| Damage {
+        let token = lexer::next(self.buf, self.pos, self.lenient).map_err(|d| Damage {
             at: d.at,
             reason: Reason::Lexical(d.reason),
         })?;
@@ -187,7 +195,7 @@ impl<'a> Parser<'a> {
     /// The token `n` places ahead, without consuming it. Damage there is not reported yet.
     fn peek(&mut self, n: usize) -> Option<Token<'a>> {
         while self.ahead.len() <= n {
-            let token = lexer::next(self.buf, self.pos).ok().flatten()?;
+            let token = lexer::next(self.buf, self.pos, self.lenient).ok().flatten()?;
             self.pos = token.end;
             self.ahead.push(token);
         }
@@ -222,7 +230,22 @@ impl<'a> Parser<'a> {
             Kind::DictOpen => Event::DictStart,
             Kind::Name(raw) => Event::Name(raw),
             Kind::Literal(raw) => Event::String(Form::Literal, raw),
-            Kind::Hex(raw) => Event::String(Form::Hex, raw),
+            Kind::Hex(raw) => {
+                let bad = lexer::bad_hex_digit(raw);
+                if let Some(bad) = bad
+                    && !self.lenient
+                {
+                    return Err(Damage {
+                        at: token.start + 1 + bad,
+                        reason: Reason::Lexical(LexReason::BadHexDigit),
+                    });
+                }
+                let form = Form::Hex {
+                    odd: token.defect.is_some(),
+                    bad: bad.is_some(),
+                };
+                Event::String(form, raw)
+            }
             Kind::Real(r) => Event::Real(r),
             Kind::Integer(i) => match self.reference(i) {
                 Some((event, end)) => return Ok(Some(self.emit(event, token.start, end, None))),
@@ -231,6 +254,8 @@ impl<'a> Parser<'a> {
             Kind::Keyword(b"true") => Event::Bool(true),
             Kind::Keyword(b"false") => Event::Bool(false),
             Kind::Keyword(b"null") => Event::Null,
+            // The key was checked for above, so in a dictionary this is a value; veraPDF reads on as if it were not there.
+            Kind::Keyword(_) if self.lenient && matches!(self.open.last(), Some(Open::Dict { .. })) => Event::Null,
             Kind::Keyword(_) if !self.open.is_empty() => return damage(Reason::MisplacedKeyword),
             Kind::Keyword(b"R") if self.mode == Mode::Objects => return damage(Reason::MisplacedKeyword),
             Kind::Keyword(word) if self.mode == Mode::Objects => Event::Keyword(word),
@@ -245,9 +270,11 @@ impl<'a> Parser<'a> {
         Ok(Some(located))
     }
 
-    /// `n g R` starting with the integer `num` just read, in objects mode: the event and where it ends.
+    /// `n g R` starting with the integer `num` just read, in objects mode: the event and where it ends. A lenient parser
+    /// takes one inside a content stream's array or dictionary for null.
     fn reference(&mut self, num: i64) -> Option<(Event<'a>, usize)> {
-        if self.mode != Mode::Objects {
+        let nothing = self.mode == Mode::Content;
+        if nothing && (!self.lenient || self.open.is_empty()) {
             return None;
         }
         let (Some(generation), Some(r)) = (self.peek(0), self.peek(1)) else {
@@ -256,7 +283,11 @@ impl<'a> Parser<'a> {
         let (Kind::Integer(g), Kind::Keyword(b"R")) = (generation.kind, r.kind) else {
             return None;
         };
-        let event = Event::Reference(u32::try_from(num).ok()?, u16::try_from(g).ok()?);
+        let event = if nothing {
+            Event::Null
+        } else {
+            Event::Reference(u32::try_from(num).ok()?, u16::try_from(g).ok()?)
+        };
         self.ahead.drain(..2);
         Some((event, r.end))
     }
@@ -458,7 +489,7 @@ mod tests {
                 Event::Null,
                 Event::Real(2.5),
                 Event::String(Form::Literal, b"s"),
-                Event::String(Form::Hex, b"61"),
+                Event::String(Form::Hex { odd: false, bad: false }, b"61"),
                 Event::ArrayEnd,
                 Event::DictEnd,
                 Event::Keyword(b"endobj"),

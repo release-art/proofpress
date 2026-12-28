@@ -7,13 +7,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
 
-use crate::file::{self, Entry, ObjectDamage, Refusal, Xref};
+pub(crate) use crate::file::SectionAt;
+use crate::file::{self, Entry, ObjectDamage, Refusal, StreamSpacing, Xref};
 use crate::filters::Decoded;
 use crate::filters::Filter;
 use crate::findings::{Finding, Location, OBJECT_DANGLING_REFERENCE, STREAM_FILTER};
 use crate::pipeline::Limits;
 use crate::syntax::{self, Mode, Note, Parser, Read};
-pub(crate) use crate::syntax::{Dict, Object, Value};
+pub(crate) use crate::syntax::{Dict, Form, Object, Value};
 
 /// Hand-built PDFs for the tests of the tiers above.
 #[cfg(test)]
@@ -46,7 +47,7 @@ pub(crate) enum Slot {
 pub(crate) enum Dangling {
     /// No cross-reference section lists the object.
     NotListed,
-    /// The object number is beyond the trailer's `/Size`.
+    /// The object number is beyond the trailer's `/Size`, which only a strict reading minds.
     BeyondSize,
     /// The object is listed as free.
     Free,
@@ -66,6 +67,8 @@ type Inherited<'a> = Vec<(&'static [u8], &'a Object)>;
 pub(crate) struct Page<'a> {
     pub(crate) num: u32,
     pub(crate) dict: &'a Dict,
+    /// The same dictionary, as the object it is.
+    pub(crate) object: &'a Object,
     inherited: Inherited<'a>,
 }
 
@@ -83,17 +86,19 @@ impl<'a> Page<'a> {
 /// An object stream's decoded data, and its `/N` and `/First`.
 struct ObjectStream {
     data: Vec<u8>,
-    count: usize,
     first: usize,
+    /// Each object's number and its offset from `first`.
+    listed: Vec<(i64, i64)>,
 }
 
 /// Bytes of decoded stream data one document keeps for reuse; past it, a stream is decoded afresh on each request.
 const CACHE_BYTES: usize = 256 << 20;
 
-/// Streams decoded so far, by object number (`None`: it cannot be decoded), and the bytes they hold.
+/// Streams decoded so far, by object number, with whether that met no damage (`None`: its filters cannot be named), and
+/// the bytes they hold.
 #[derive(Default)]
 struct Cache {
-    streams: BTreeMap<u32, Option<Decoded>>,
+    streams: BTreeMap<u32, Option<(Decoded, bool)>>,
     bytes: usize,
 }
 
@@ -148,6 +153,31 @@ impl Document {
         Ok(doc)
     }
 
+    /// [`Self::open`], then every object the cross-reference sections list that nothing refers to: PDF/A judges those too.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::open`].
+    pub(crate) fn open_all(bytes: &[u8], limits: &Limits) -> Result<Self, Box<Finding>> {
+        let mut doc = Self::open(bytes, limits)?;
+        let listed: Vec<(u32, u16)> = doc
+            .xref
+            .entries
+            .iter()
+            .filter(|(num, _)| !doc.slots.contains_key(num))
+            .map(|(num, entry)| match entry {
+                Entry::Direct { generation, .. } => (*num, *generation),
+                _ => (*num, 0),
+            })
+            .collect();
+        for (num, generation) in listed {
+            if let Some(slot) = doc.load(num, generation, limits) {
+                doc.slots.insert(num, slot);
+            }
+        }
+        Ok(doc)
+    }
+
     /// The document catalog, when `/Root` names a dictionary that could be read.
     pub(crate) fn catalog(&self) -> Option<&Dict> {
         self.xref
@@ -162,12 +192,17 @@ impl Document {
         &self.xref.trailer
     }
 
+    /// The limits it was read with.
+    pub(crate) fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
     /// Stream `num`'s data with every filter applied, when it is a stream the walk read and its filters decode it; not
-    /// for image data, which stays encoded here. The tiers below report a stream that cannot be decoded.
+    /// for image data, which stays encoded here. Read leniently, a damaged stream gives what came before the damage. The tiers below report a stream that cannot be decoded.
     pub(crate) fn stream_data(&self, num: u32) -> Option<Vec<u8>> {
         match self.decoded(num)? {
-            Decoded::Plain(data) => Some(data),
-            Decoded::Encoded(_) => None,
+            (Decoded::Plain(data), whole) if whole || self.limits.lenient => Some(data),
+            _ => None,
         }
     }
 
@@ -189,6 +224,17 @@ impl Document {
             Some(Slot::Loaded { object, .. }) => Some(object),
             _ => None,
         }
+    }
+
+    /// Whether indirect object `num` is written in the file itself, not in an object stream.
+    pub(crate) fn in_file(&self, num: u32) -> bool {
+        matches!(
+            self.slots.get(&num),
+            Some(Slot::Loaded {
+                buffer: Buffer::File,
+                ..
+            })
+        )
     }
 
     /// Whether object `num` is one the walk could not read: a gap, not an object the file lacks.
@@ -220,8 +266,8 @@ impl Document {
     /// it: every filter before that one applied. `None` when the stream has no image filter or cannot be decoded.
     pub(crate) fn image_data(&self, num: u32) -> Option<Vec<u8>> {
         match self.decoded(num)? {
-            Decoded::Encoded(data) => Some(data),
-            Decoded::Plain(_) => None,
+            (Decoded::Encoded(data), whole) if whole || self.limits.lenient => Some(data),
+            _ => None,
         }
     }
 
@@ -234,14 +280,14 @@ impl Document {
 
     /// Stream `num` decoded, from the cache when an earlier request decoded it. The lock is not held while decoding, so
     /// two threads may decode the same stream once each; the result is the same.
-    fn decoded(&self, num: u32) -> Option<Decoded> {
+    fn decoded(&self, num: u32) -> Option<(Decoded, bool)> {
         let cache = || self.cache.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(hit) = cache().streams.get(&num) {
             return hit.clone();
         }
         let decoded = self.decode(num);
         let size = match &decoded {
-            Some(Decoded::Plain(data) | Decoded::Encoded(data)) => data.len(),
+            Some((Decoded::Plain(data) | Decoded::Encoded(data), _)) => data.len(),
             None => 0,
         };
         let mut cache = cache();
@@ -252,7 +298,7 @@ impl Document {
         decoded
     }
 
-    fn decode(&self, num: u32) -> Option<Decoded> {
+    fn decode(&self, num: u32) -> Option<(Decoded, bool)> {
         let Some(Slot::Loaded {
             object: Object {
                 value: Value::Dict(dict),
@@ -265,7 +311,57 @@ impl Document {
             return None;
         };
         let resolve = |o: &Object| self.resolve(o).cloned();
-        file::decode(self.bytes(*buffer), dict, *range, &self.limits, &resolve).ok()
+        let (decoded, damage) = file::salvage(self.bytes(*buffer), dict, *range, &self.limits, &resolve)?;
+        Some((decoded, damage.is_none()))
+    }
+
+    /// Every cross-reference section, the newest first.
+    pub(crate) fn sections(&self) -> &[SectionAt] {
+        &self.xref.sections
+    }
+
+    /// The whole file.
+    pub(crate) fn file(&self) -> &[u8] {
+        &self.file
+    }
+
+    /// Where the file's header starts.
+    pub(crate) fn header(&self) -> usize {
+        self.xref.header
+    }
+
+    /// The indirect object nearest the start of the file; what is listed at 0, where the header is, is none.
+    pub(crate) fn first_object(&self) -> Option<u32> {
+        let direct = self.xref.entries.iter().filter_map(|(num, entry)| match entry {
+            Entry::Direct { offset, .. } if *offset > 0 => Some((*offset, *num)),
+            _ => None,
+        });
+        direct.min().map(|(_, num)| num)
+    }
+
+    /// Whether the white space around object `num` is what PDF/A asks; always so for one in an object stream.
+    pub(crate) fn object_spacing(&self, num: u32) -> bool {
+        let (Some(Slot::Loaded { object, stream, .. }), Some(Entry::Direct { offset, .. })) =
+            (self.slots.get(&num), self.xref.entries.get(&num))
+        else {
+            return true;
+        };
+        file::object_spacing(
+            &self.file,
+            self.xref.header + offset,
+            object,
+            stream.map(|(_, end)| end),
+        )
+    }
+
+    /// What PDF/A asks of stream `num`'s keywords and length, when it is a stream.
+    pub(crate) fn stream_spacing(&self, num: u32) -> Option<StreamSpacing> {
+        let Some(Slot::Loaded { object, stream, .. }) = self.slots.get(&num) else {
+            return None;
+        };
+        let length = object.dict().and_then(|d| d.get(b"Length"));
+        let stated = length.and_then(|l| self.resolve(l)).and_then(Object::integer);
+        stream.map(|range| file::stream_spacing(&self.file, object.end, range, stated.unwrap_or(0)))
     }
 
     /// Every page in order, from the catalog's `/Pages` (7.7.3), with its inheritable attributes resolved (7.7.3.4).
@@ -281,7 +377,7 @@ impl Document {
             {
                 continue;
             }
-            let Some(dict) = self.resolve(node).and_then(Object::dict) else {
+            let Some((object, dict)) = self.resolve(node).and_then(|o| o.dict().map(|d| (o, d))) else {
                 continue;
             };
             let mut attributes = inherited;
@@ -302,6 +398,7 @@ impl Document {
                 out.push(Page {
                     num,
                     dict,
+                    object,
                     inherited: attributes,
                 });
             }
@@ -427,11 +524,13 @@ impl Document {
     }
 
     fn load(&mut self, num: u32, generation: u16, limits: &Limits) -> Option<Slot> {
-        let beyond = offset_size(&self.xref).is_some_and(|size| num >= size);
+        let beyond = !limits.lenient && offset_size(&self.xref).is_some_and(|size| num >= size);
         let why = match (beyond, self.xref.entries.get(&num).copied()) {
             (true, _) => Dangling::BeyondSize,
             (false, None) => Dangling::NotListed,
             (false, Some(Entry::Free)) => Dangling::Free,
+            // Not an object: veraPDF reads it as null.
+            (false, Some(Entry::Direct { offset: 0, .. })) if limits.lenient => Dangling::Free,
             (false, Some(Entry::Direct { offset, generation: g })) if g == generation => {
                 return Some(self.direct(num, generation, offset, limits));
             }
@@ -455,7 +554,7 @@ impl Document {
         };
         self.notes.extend(notes.into_iter().map(|n| (Buffer::File, n)));
         match read {
-            Ok(framed) if framed.number == num && framed.generation == generation => Slot::Loaded {
+            Ok(framed) if limits.lenient || (framed.number == num && framed.generation == generation) => Slot::Loaded {
                 object: framed.object,
                 stream: framed.stream,
                 buffer: Buffer::File,
@@ -515,34 +614,46 @@ fn object_stream(
     limits: &Limits,
     resolve: &dyn Fn(&Object) -> Option<Object>,
 ) -> Option<ObjectStream> {
-    let dict = object
-        .dict()
-        .filter(|d| d.get(b"Type").and_then(Object::name) == Some(b"ObjStm"))?;
+    let typed = |d: &&Dict| limits.lenient || d.get(b"Type").and_then(Object::name) == Some(b"ObjStm");
+    let dict = object.dict().filter(typed)?;
     let (count, first) = (dict_int(dict, b"N")?, dict_int(dict, b"First")?);
     match file::decode(buf, dict, range, limits, resolve) {
-        Ok(Decoded::Plain(data)) => Some(ObjectStream { data, count, first }),
+        Ok(Decoded::Plain(data)) => {
+            let listed = listed(data.get(..first).unwrap_or_default(), limits.lenient);
+            Some(ObjectStream {
+                first,
+                listed: listed.into_iter().take(count).collect(),
+                data,
+            })
+        }
         _ => None,
     }
 }
 
+/// An object stream's header: pairs of integers.
+fn listed(header: &[u8], lenient: bool) -> Vec<(i64, i64)> {
+    let mut parser = Parser::new(header, 0, Mode::Objects, 1).lenient(lenient);
+    let mut integer = || match parser.next() {
+        Ok(Some(syntax::Located {
+            event: syntax::Event::Integer(i),
+            ..
+        })) => Some(i),
+        _ => None,
+    };
+    std::iter::from_fn(|| Some((integer()?, integer()?))).collect()
+}
+
 /// Object `num`, the `index`-th member of a decoded object stream, when its header lists it there.
 fn member(stream: &ObjectStream, num: u32, index: usize, limits: &Limits, notes: &mut Vec<Note>) -> Option<Object> {
-    let ObjectStream { data, count, first } = stream;
-    let mut header = Parser::new(data.get(..*first).unwrap_or_default(), 0, Mode::Objects, 1);
-    let mut pairs = Vec::new();
-    while let Ok(Some(syntax::Located {
-        event: syntax::Event::Integer(i),
-        ..
-    })) = header.next()
-    {
-        pairs.push(i);
-    }
-    let listed = pairs.get(2 * index).copied();
-    let offset = pairs.get(2 * index + 1).and_then(|o| usize::try_from(*o).ok())?;
-    if index >= *count || listed != Some(i64::from(num)) {
-        return None;
-    }
-    let mut parser = Parser::new(data, first.saturating_add(offset), Mode::Objects, limits.nesting);
+    let ObjectStream { data, first, listed } = stream;
+    let own = |(listed, _): &&(i64, i64)| *listed == i64::from(num);
+    let (_, offset) = if limits.lenient {
+        listed.iter().rfind(own)?
+    } else {
+        listed.get(index).filter(own)?
+    };
+    let offset = first.saturating_add(usize::try_from(*offset).ok()?);
+    let mut parser = Parser::new(data, offset, Mode::Objects, limits.nesting).lenient(limits.lenient);
     match syntax::read(&mut parser, notes) {
         Ok(Read::Value(object)) => Some(object),
         _ => None,
@@ -591,8 +702,8 @@ fn resolve_stored(buf: &[u8], xref: &Xref, reference: &Object, limits: &Limits) 
     match xref.entries.get(&num).copied()? {
         Entry::Direct { offset, generation: g } => {
             let framed = at(offset)?;
-            let ok =
-                framed.number == num && framed.generation == generation && g == generation && framed.stream.is_none();
+            let own = framed.number == num && framed.generation == generation;
+            let ok = (own || limits.lenient) && g == generation && framed.stream.is_none();
             ok.then_some(framed.object)
         }
         Entry::Compressed { stream, index } if generation == 0 => {
@@ -655,8 +766,102 @@ mod tests {
         assert_eq!(doc.stream_data(9), None, "not read");
         assert_eq!(doc.trailer().get(b"Size").and_then(Object::integer), Some(8));
         let cache = doc.cache.lock().unwrap();
-        assert_eq!(cache.streams.get(&4), Some(&None), "a failure is kept too");
+        assert_eq!(
+            cache.streams.get(&4),
+            Some(&Some((Decoded::Plain(Vec::new()), false))),
+            "a failure is kept too"
+        );
         assert_eq!(cache.bytes, 6, "hi and JPEG");
+    }
+
+    #[test]
+    fn a_lenient_document_reads_past_damage() {
+        let bytes = classic(
+            &[
+                (1, b"<< /A 2 0 R /B 3 0 R /C <41x4> >>"),
+                (2, b"<< /Length 6 /Filter /ASCIIHexDecode >>\nstream\n6869zz\nendstream"),
+                (
+                    3,
+                    b"<< /Length 4 /Filter [/ASCIIHexDecode /DCTDecode] >>\nstream\n6869\nendstream",
+                ),
+            ],
+            "<< /Size SIZE /Root 1 0 R >>",
+        );
+        let strict = open(&bytes);
+        assert_eq!((strict.stream_data(2), strict.image_data(3)), (None, None));
+        assert_eq!(strict.object(1), None);
+        let lenient = Limits {
+            lenient: true,
+            ..Limits::default()
+        };
+        let doc = Document::open(&bytes, &lenient).unwrap();
+        assert!(doc.limits().lenient);
+        assert_eq!(doc.stream_data(2).as_deref(), Some(b"hi".as_slice()));
+        assert_eq!(doc.image_data(3).as_deref(), Some(b"hi".as_slice()));
+        let hex = doc.catalog().and_then(|c| c.get(b"C")).map(|c| c.value.clone());
+        let form = Form::Hex { odd: false, bad: true };
+        assert_eq!(hex, Some(Value::String(b"A@".to_vec(), form)));
+    }
+
+    #[test]
+    fn a_lenient_document_frames_objects_as_verapdf_does() {
+        let data = |body: &'static [u8]| {
+            let bytes = classic(&[(1, b"<< >>"), (2, body)], "<< /Size SIZE /Root 1 0 R >>");
+            assert!(Document::open_all(&bytes, &Limits::default()).unwrap().damaged());
+            let lenient = Limits {
+                lenient: true,
+                ..Limits::default()
+            };
+            let doc = Document::open_all(&bytes, &lenient).unwrap();
+            let value = doc.object(2).map(|o| o.value == Value::Null);
+            (value, doc.stream_data(2).as_deref().map(<[u8]>::to_vec))
+        };
+        let stream = |data: &[u8]| (Some(false), Some(data.to_vec()));
+        // A length that does not reach `endstream`, or none: the first `endstream` ends the data, less its end of line.
+        assert_eq!(data(b"<< /Length 1 >>\nstream\r\nabc\r\nendstream"), stream(b"abc"));
+        assert_eq!(data(b"<< >>\nstream\nabc\nendstream"), stream(b"abc"));
+        assert_eq!(data(b"<< /Length 1 0 R >>\nstream\nabc\nendstream"), stream(b"abc"));
+        assert_eq!(
+            data(b"<< /Length 99999 >>\nstream abcendstreamx endstream"),
+            stream(b" abcendstreamx ")
+        );
+        assert_eq!(data(b"<< /Length 3 >>\nstream\nabc"), (None, None));
+        // Nothing between `obj` and `endobj` is null, and `endobj` is not missed.
+        assert_eq!(data(b""), (Some(true), None));
+        assert_eq!(data(b"5 6"), (Some(false), None));
+        assert_eq!(data(b"<< >> foo"), (Some(false), None));
+        assert_eq!(data(b"(never closed"), (None, None));
+    }
+
+    #[test]
+    fn a_lenient_document_finds_objects_as_verapdf_does() {
+        let lenient = Limits {
+            lenient: true,
+            ..Limits::default()
+        };
+        // An entry at the start of the file is no object, and one at its end has nothing to read.
+        let bytes = classic(&[(1, b"<< >>"), (2, b"5"), (3, b"6")], "<< /Size SIZE /Root 1 0 R >>");
+        let text = String::from_utf8(bytes).unwrap();
+        let at = |n: usize| format!("{:010} 00000 n", text.find(&format!("\n{n} 0 obj")).unwrap() + 1);
+        let end = format!("{:010} 00000 n", text.len());
+        let moved = text.replace(&at(2), "0000000000 00000 n").replace(&at(3), &end) + "3 0 obj";
+        let doc = Document::open_all(moved.as_bytes(), &lenient).unwrap();
+        assert_eq!(
+            (doc.object(1).is_some(), doc.object(2), doc.object(3)),
+            (true, None, None)
+        );
+        assert_eq!((doc.stream_spacing(1), doc.stream_spacing(2)), (None, None));
+        // A member is looked for by its number, wherever its stream lists it.
+        let members = object_stream(&[(3, "5"), (2, "6")]);
+        let file = with_xref_stream(
+            &[(1, b"<< >>"), (4, &members)],
+            &[(2, 4, 0), (3, 4, 1), (6, 4, 2)],
+            5,
+            "/Root 1 0 R",
+        );
+        let doc = Document::open_all(&file, &lenient).unwrap();
+        let value = |n| doc.object(n).and_then(Object::integer);
+        assert_eq!((value(2), value(3), value(6)), (Some(6), Some(5), None));
     }
 
     #[test]

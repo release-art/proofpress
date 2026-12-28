@@ -1,6 +1,6 @@
 # Two images from one file:
 #   lualatex  TeX Live 2025 (lualatex + a general package set) on Debian. No Java, no Python.
-#   lualatex-python  Python + lualatex's TeX tree + Ghostscript + veraPDF: everything proof-pdf needs, a base for pip-installing it.
+#   lualatex-python  Python + lualatex's TeX tree + Ghostscript: everything proof-pdf needs, a base for pip-installing it.
 #   full      lualatex-python + the proof-pdf CLI.
 #
 #   docker build --target lualatex -t releaseart/lualatex .
@@ -31,9 +31,9 @@ RUN tlmgr option repository ${TL_REPO} \
  && for i in 1 2 3 4; do tlmgr install $(grep -v '^#' /tmp/texlive-packages.txt) && break || { [ "$i" = 4 ] && exit 1; sleep 30; }; done \
  && fmtutil-sys --byfmt lualatex >/dev/null
 
-# ---- veraPDF ----------------------------------------------------------------------
+# ---- veraPDF, for the test image only ---------------------------------------------
 FROM ${DEBIAN_IMAGE} AS verapdf
-ARG VERAPDF_VERSION=1.30.2
+ARG VERAPDF_VERSION=1.30.4
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip openjdk-21-jre-headless \
  && rm -rf /var/lib/apt/lists/*
 COPY docker/verapdf-auto-install.xml /tmp/auto-install.xml
@@ -89,8 +89,8 @@ WORKDIR /work
 CMD ["lualatex", "--version"]
 
 # ---- lualatex-python ----------------------------------------------------------------
-# Everything proof-pdf needs except proof-pdf: Python, LuaLaTeX, Ghostscript (AGPL; source via `apt-get source ghostscript`)
-# and veraPDF with its JRE. A base for images that pip-install proof-pdf (or their own packages); `full` is this plus the CLI.
+# Everything proof-pdf needs except proof-pdf: Python, LuaLaTeX and Ghostscript (AGPL; source via `apt-get source
+# ghostscript`). A base for images that pip-install proof-pdf (or their own packages); `full` is this plus the CLI.
 FROM ${PYTHON_IMAGE} AS lualatex-python
 ARG VERSION=dev
 ARG REVISION=unknown
@@ -101,11 +101,9 @@ LABEL org.opencontainers.image.title="releaseart/lualatex-python" \
       org.opencontainers.image.revision="${REVISION}"
 ENV PROOFPRESS_VERSION=${VERSION} PROOFPRESS_REVISION=${REVISION}
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ghostscript openjdk-21-jre-headless perl fontconfig curl xz-utils \
+    ghostscript perl fontconfig curl xz-utils \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=tex /opt/texlive /opt/texlive
-COPY --from=verapdf /opt/verapdf /opt/verapdf
-RUN ln -s /opt/verapdf/verapdf /usr/local/bin/verapdf
 ENV PATH=/opt/texlive/bin/current:$PATH HOME=/tmp
 WORKDIR /work
 CMD ["lualatex", "--version"]
@@ -121,14 +119,20 @@ ENTRYPOINT ["proof-pdf"]
 CMD ["--help"]
 
 # ---- test (never published) ---------------------------------------------------------
-# The suite inside the real image: the dev dependencies on top of `full`, with real veraPDF and Ghostscript, so the
-# integration tests run instead of skipping. bin/docker/test.sh builds and runs it.
+# The suite inside the real image: the dev dependencies on top of `full`, with its Ghostscript, so the integration tests
+# run instead of skipping, and veraPDF with a JRE, which the built-in PDF/A checks are held to. bin/docker/test.sh builds
+# and runs it.
 FROM builder AS test-venv
 RUN pdm install --frozen-lockfile --dev
 
 FROM full AS test
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=verapdf /opt/verapdf /opt/verapdf
+RUN ln -s /opt/verapdf/verapdf /usr/local/bin/verapdf
 COPY --from=test-venv /app /app
 COPY tests /app/tests
+COPY bin/suites/pdfa.py /app/bin/suites/pdfa.py
 WORKDIR /app
 ENTRYPOINT ["pytest"]
 CMD ["-q", "-p", "no:cacheprovider"]

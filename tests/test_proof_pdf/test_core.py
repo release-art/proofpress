@@ -225,7 +225,7 @@ class TestMissingTools:
         both = Profile(pdfa=True, tac=True)
         assert core.missing_tools(both, verapdf_bin="vera", gs_bin="ghost") == ["vera", "ghost"]
         assert core.missing_tools(Profile(tac=True)) == ["gs"]
-        assert core.missing_tools(Profile(pdfa=True)) == ["verapdf"]
+        assert core.missing_tools(Profile(pdfa=True)) == []  # the checks are built in
         assert core.missing_tools(Profile()) == []
 
     def test_a_tool_that_is_there_is_not_reported(self, mocker):

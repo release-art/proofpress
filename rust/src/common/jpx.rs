@@ -40,7 +40,7 @@ pub(crate) struct Colour {
 const SIGNATURE: [u8; 4] = [0x0D, 0x0A, 0x87, 0x0A];
 
 /// A box: its type and content.
-type Box<'a> = ([u8; 4], &'a [u8]);
+pub(crate) type Box<'a> = ([u8; 4], &'a [u8]);
 
 /// The boxes in `data`, and whether they cover it exactly.
 fn boxes(mut data: &[u8]) -> (Vec<Box<'_>>, bool) {
@@ -146,6 +146,16 @@ fn header(content: &[u8]) -> Header<'_> {
         }
     }
     out
+}
+
+/// The boxes of the JP2 Header box, as they are; none for data that is not in the file format.
+pub(crate) fn head(data: &[u8]) -> Vec<Box<'_>> {
+    let (top, _) = boxes(data);
+    let signed = top
+        .first()
+        .is_some_and(|(kind, content)| kind == b"jP  " && *content == SIGNATURE);
+    let head = top.iter().find(|(kind, _)| signed && kind == b"jp2h");
+    head.map_or_default(|(_, content)| boxes(content).0)
 }
 
 /// Read the header of JPEG 2000 data; `None` when it is neither the file format nor a codestream.

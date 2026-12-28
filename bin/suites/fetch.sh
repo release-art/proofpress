@@ -1,5 +1,5 @@
 #!/bin/bash
-# bin/suites/fetch.sh   download the Ghent and Altona test suites into tests/fixtures/suites/.cache (git-ignored).
+# bin/suites/fetch.sh   download the Altona test suite into tests/fixtures/suites/.cache (git-ignored).
 #
 # The files are not redistributable (see tests/fixtures/suites/README.md), so they are fetched, never committed.
 # Every download is checked against the pinned sha256; a mismatch deletes the file and fails. A server that answers

@@ -324,7 +324,10 @@ mod tests {
         assert_eq!(a[0].integer(), Some(1));
         assert_eq!(a[1].value, Value::Real(2.5));
         assert_eq!(a[2].value, Value::String(b"x".to_vec(), Form::Literal));
-        assert_eq!(a[3].value, Value::String(b"A".to_vec(), Form::Hex));
+        assert_eq!(
+            a[3].value,
+            Value::String(b"A".to_vec(), Form::Hex { odd: false, bad: false })
+        );
         assert_eq!(a[4].name(), Some(&b"N m"[..]));
         assert_eq!(
             (a[5].value.clone(), a[6].value.clone(), a[7].value.clone()),

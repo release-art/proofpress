@@ -12,10 +12,14 @@
 //! Reading stops at the first damage, or where the content passes a limit (more states saved by `q` and not restored, or
 //! more operands waiting for an operator, than [`Limits`] allows); what was read before it stands.
 
+mod loose;
+
 use crate::document::{Dict, Object, Value};
 use crate::filters::{self, Filter};
 use crate::pipeline::Limits;
 use crate::syntax::{self, Damage, Mode, Note, Parser, Read};
+
+pub(crate) use loose::{Loose, read_loosely};
 
 /// The operators of the PDF 1.6 Reference, Appendix A, Table A.1, which PDF/X-4 6.19 holds content to.
 pub(crate) const OPERATORS: [&[u8]; 73] = [

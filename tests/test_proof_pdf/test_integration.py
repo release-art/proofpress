@@ -1,8 +1,8 @@
-"""The real thing: the CLI and library against real veraPDF and Ghostscript on real (small) PDFs.
+"""The real thing: the CLI and library with real Ghostscript on real (small) PDFs.
 
 ``tests/fixtures/build_pdfs.py`` builds one passing PDF and a set of PDFs that each break exactly one thing. These tests
 assert which checks fire on which file, end to end: argument parsing, the subprocesses, the in-process PDF checks
-and the report. They skip when veraPDF or Ghostscript is missing; ``bin/docker/test.sh`` runs them in the image.
+and the report. They skip when Ghostscript is missing; ``bin/docker/test.sh`` runs them in the image.
 """
 
 import json
@@ -22,9 +22,7 @@ from .test_contrast import CMYK_PROFILE
 
 pytestmark = [
     pytest.mark.container,
-    pytest.mark.skipif(
-        shutil.which("verapdf") is None or shutil.which("gs") is None, reason="needs veraPDF and Ghostscript on PATH"
-    ),
+    pytest.mark.skipif(shutil.which("gs") is None, reason="needs Ghostscript on PATH"),
     pytest.mark.timeout(120),
 ]
 
@@ -90,7 +88,7 @@ class TestOffendingFiles:
     def test_the_wrong_trim_size_is_caught_by_geometry_alone(self, runner):
         code, [record] = _verify(runner, PDFS / "wrong-size.pdf", *A6)
         assert code == 1
-        assert _checks(record) == {"geometry", "bleed"}  # veraPDF passes it: the standards are satisfied
+        assert _checks(record) == {"geometry", "bleed"}  # PDF/A passes it: the standards are satisfied
 
     def test_geometry_is_skipped_without_trim(self, runner):
         code, [record] = _verify(runner, PDFS / "wrong-size.pdf")
@@ -143,11 +141,11 @@ class TestOffendingFiles:
         assert (code, record["verdict"]) == (2, "refused")
         assert any(check.startswith("file.") for check in _checks(record))
         [pdfa_message] = _messages(record, "pdfa")
-        assert "valid PDF" in pdfa_message and "Final field" not in pdfa_message  # no JVM noise
+        assert pdfa_message == "PDF/A-2b cannot be judged: no startxref and offset in the last 1024 bytes"
 
 
 class TestOutputIntentHint:
-    def test_verapdf_failure_names_the_cause(self, runner):
+    def test_pdfa_failure_names_the_cause(self, runner):
         code, [record] = _verify(runner, PDFS / "no-output-intent.pdf", *A6, "--pdfx", "x4")
         assert code == 1
         hinted = [m for m in _messages(record, "pdfa") if "6.2.4.3" in m]
@@ -156,7 +154,7 @@ class TestOutputIntentHint:
 
 
 class TestTextRules:
-    """The text fixtures use a non-embedded font and DeviceCMYK, so veraPDF rightly fails them: run with --no-pdfa."""
+    """The text fixtures use a non-embedded font and DeviceCMYK, so PDF/A rightly fails them: run with --no-pdfa."""
 
     def test_cyan_text_under_overprint_fails_k_only_and_warns_overprint(self, runner):
         code, [record] = _verify(runner, PDFS / "cyan-text.pdf", *A6, "--no-pdfa", "--no-fonts", "--k-only-text")

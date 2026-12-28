@@ -37,7 +37,7 @@ jobs:
       - uses: crazy-max/ghaction-github-runtime@v4 # exposes the Actions cache token to the scripts below
       - run: bin/docker/build.sh # logs the base-image digests first
       - run: bin/docker/smoke.sh
-      - run: bin/docker/test.sh # the whole suite in the image, with real veraPDF and Ghostscript
+      - run: bin/docker/test.sh # the whole suite in the image, with its Ghostscript and a real veraPDF
 
   # One native job per arch (no qemu). It builds lualatex, lualatex-python, then full in turn on the same builder, so the
   # slow TeX Live stage is built once and reused; each image is pushed by digest and `merge` stitches the manifest lists.
@@ -156,5 +156,5 @@ jobs:
           username: ${{ vars.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: releaseart/${{ matrix.target }}
-          short-description: "${{ matrix.target == 'full' && 'lualatex + Ghostscript + veraPDF + proof-pdf: check print PDFs against PDF/X-4 and PDF/A' || matrix.target == 'lualatex-python' && 'Python + LuaLaTeX + Ghostscript + veraPDF: everything proof-pdf needs, a base to pip install it on' || 'TeX Live 2025 with LuaLaTeX on Debian, multi-arch, no Java or Python' }}"
+          short-description: "${{ matrix.target == 'full' && 'lualatex + Ghostscript + proof-pdf: check print PDFs against PDF/X-4 and PDF/A' || matrix.target == 'lualatex-python' && 'Python + LuaLaTeX + Ghostscript: everything proof-pdf needs, a base to pip install it on' || 'TeX Live 2025 with LuaLaTeX on Debian, multi-arch, no Java or Python' }}"
           readme-filepath: docker/hub-${{ matrix.target }}.md

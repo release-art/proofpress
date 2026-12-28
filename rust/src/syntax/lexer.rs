@@ -68,7 +68,8 @@ pub(crate) enum Reason {
     UnterminatedLiteral,
     /// A hex string with no `>`.
     UnterminatedHex,
-    /// A character in a hex string that is neither a hex digit nor white space.
+    /// A character in a hex string that is neither a hex digit nor white space. The lexer takes it; the parser stops,
+    /// unless it is lenient.
     BadHexDigit,
     /// A `)` or a lone `>` where a token should start.
     UnexpectedDelimiter,
@@ -84,15 +85,24 @@ const fn is_delimiter(b: u8) -> bool {
     matches!(b, b'(' | b')' | b'<' | b'>' | b'[' | b']' | b'{' | b'}' | b'/' | b'%')
 }
 
-const fn is_regular(b: u8) -> bool {
+pub(crate) const fn is_regular(b: u8) -> bool {
     !is_white(b) && !is_delimiter(b)
 }
 
-/// The next token at or after `pos`, skipping white space and comments, or `None` at the end of the buffer.
-pub(crate) fn next(buf: &[u8], mut pos: usize) -> Result<Option<Token<'_>>, Damage> {
+/// The next token at or after `pos`, skipping white space and comments, or `None` at the end of the buffer. With
+/// `lenient`, numbers are read as veraPDF does.
+pub(crate) fn next(buf: &[u8], pos: usize, lenient: bool) -> Result<Option<Token<'_>>, Damage> {
+    let pos = skip(buf, pos);
+    if pos >= buf.len() {
+        return Ok(None);
+    }
+    token(buf, pos, lenient).map(Some)
+}
+
+/// Where the next token at or after `pos` starts, past white space and comments: the end of the buffer for none.
+pub(crate) fn skip(buf: &[u8], mut pos: usize) -> usize {
     loop {
         match buf.get(pos) {
-            None => return Ok(None),
             Some(b) if is_white(*b) => pos += 1,
             Some(b'%') => {
                 pos = buf
@@ -101,12 +111,12 @@ pub(crate) fn next(buf: &[u8], mut pos: usize) -> Result<Option<Token<'_>>, Dama
                     .position(|b| matches!(b, 10 | 13))
                     .map_or(buf.len(), |n| pos + n);
             }
-            Some(_) => return token(buf, pos).map(Some),
+            _ => return pos,
         }
     }
 }
 
-fn token(buf: &[u8], start: usize) -> Result<Token<'_>, Damage> {
+fn token(buf: &[u8], start: usize, lenient: bool) -> Result<Token<'_>, Damage> {
     let at = |kind, end| Token {
         kind,
         start,
@@ -128,6 +138,7 @@ fn token(buf: &[u8], start: usize) -> Result<Token<'_>, Damage> {
             at: start,
             reason: Reason::UnexpectedDelimiter,
         }),
+        [b'0'..=b'9' | b'+' | b'-' | b'.', ..] if lenient => Ok(lenient_number(rest, start)),
         _ => regular(buf, start),
     }
 }
@@ -239,6 +250,29 @@ fn number(text: &[u8]) -> Number {
     text.parse::<i64>().map_or(Number::Overflow, Number::Integer)
 }
 
+/// A sign, then digits and points up to anything else, which starts a new token. What is not a number then, a sign
+/// alone or an integer too large, reads as the largest there is.
+fn lenient_number(rest: &[u8], start: usize) -> Token<'_> {
+    let signed = usize::from(matches!(rest, [b'+' | b'-', ..]));
+    let body = rest.get(signed..).unwrap_or_default();
+    let len = body.iter().take_while(|b| b.is_ascii_digit() || **b == b'.').count();
+    let text = std::str::from_utf8(body.get(..len).unwrap_or_default()).unwrap_or_default();
+    let negative = rest.starts_with(b"-");
+    let kind = if text.contains('.') {
+        let value = text.parse().unwrap_or(f64::MAX);
+        Kind::Real(if negative { -value } else { value })
+    } else {
+        let value = text.parse().unwrap_or(i64::MAX);
+        Kind::Integer(if negative { -value } else { value })
+    };
+    Token {
+        kind,
+        start,
+        end: start + signed + len,
+        defect: None,
+    }
+}
+
 fn hex(buf: &[u8], start: usize) -> Result<Token<'_>, Damage> {
     let close = buf
         .iter()
@@ -250,12 +284,6 @@ fn hex(buf: &[u8], start: usize) -> Result<Token<'_>, Damage> {
         reason: Reason::UnterminatedHex,
     })?;
     let raw = buf.get(start + 1..close).unwrap_or_default();
-    if let Some(bad) = raw.iter().position(|&b| hex_value(b).is_none() && !is_white(b)) {
-        return Err(Damage {
-            at: start + 1 + bad,
-            reason: Reason::BadHexDigit,
-        });
-    }
     let odd = raw.iter().filter(|&&b| !is_white(b)).count() % 2 == 1;
     Ok(Token {
         kind: Kind::Hex(raw),
@@ -263,6 +291,11 @@ fn hex(buf: &[u8], start: usize) -> Result<Token<'_>, Damage> {
         end: close + 1,
         defect: odd.then_some(Defect::OddHexDigits),
     })
+}
+
+/// Where in a hex string the first character is that is neither a hex digit nor white space.
+pub(crate) fn bad_hex_digit(raw: &[u8]) -> Option<usize> {
+    raw.iter().position(|&b| hex_value(b).is_none() && !is_white(b))
 }
 
 /// A hex string's bytes; an odd last digit is padded with 0, as 7.3.4.3 says.
@@ -379,7 +412,7 @@ mod tests {
     fn kinds(buf: &[u8]) -> Vec<Kind<'_>> {
         let mut out = Vec::new();
         let mut pos = 0;
-        while let Some(t) = next(buf, pos).unwrap() {
+        while let Some(t) = next(buf, pos, false).unwrap() {
             out.push(t.kind);
             pos = t.end;
         }
@@ -388,10 +421,10 @@ mod tests {
 
     fn damage(buf: &[u8]) -> Damage {
         let mut pos = 0;
-        while let Ok(Some(t)) = next(buf, pos) {
+        while let Ok(Some(t)) = next(buf, pos, false) {
             pos = t.end;
         }
-        next(buf, pos).unwrap_err()
+        next(buf, pos, false).unwrap_err()
     }
 
     #[test]
@@ -424,10 +457,13 @@ mod tests {
 
     #[test]
     fn tokens_know_where_they_are() {
-        let t = next(b"  /A#20B ", 0).unwrap().unwrap();
+        let t = next(b"  /A#20B ", 0, false).unwrap().unwrap();
         assert_eq!((t.start, t.end, t.kind), (2, 8, Kind::Name(b"A#20B")));
-        assert_eq!(next(b"   % only a comment", 0), Ok(None));
-        assert_eq!(next(b"% comment\r(x)", 0).unwrap().unwrap().kind, Kind::Literal(b"x"));
+        assert_eq!(next(b"   % only a comment", 0, false), Ok(None));
+        assert_eq!(
+            next(b"% comment\r(x)", 0, false).unwrap().unwrap().kind,
+            Kind::Literal(b"x")
+        );
     }
 
     #[test]
@@ -442,7 +478,6 @@ mod tests {
         let d = |buf: &[u8], at, reason| assert_eq!(damage(buf), Damage { at, reason }, "{buf:?}");
         d(b"(open", 0, Reason::UnterminatedLiteral);
         d(b"x <41", 2, Reason::UnterminatedHex);
-        d(b"<4G>", 2, Reason::BadHexDigit);
         d(b"a )", 2, Reason::UnexpectedDelimiter);
         d(b"> ", 0, Reason::UnexpectedDelimiter);
         d(b"99999999999999999999", 0, Reason::IntegerOverflow);
@@ -450,7 +485,7 @@ mod tests {
 
     #[test]
     fn defects_travel_with_their_token() {
-        let defect = |buf: &[u8]| next(buf, 0).unwrap().unwrap().defect;
+        let defect = |buf: &[u8]| next(buf, 0, false).unwrap().unwrap().defect;
         assert_eq!(defect(b"<414>"), Some(Defect::OddHexDigits));
         assert_eq!(defect(b"< 41 42 >"), None);
         assert_eq!(defect(b"(\\777)"), Some(Defect::OctalOverflow));
@@ -479,7 +514,7 @@ mod tests {
         #[test]
         fn never_panics_and_always_advances(buf in proptest::collection::vec(any::<u8>(), 0..200)) {
             let mut pos = 0;
-            while let Ok(Some(t)) = next(&buf, pos) {
+            while let Ok(Some(t)) = next(&buf, pos, false) {
                 prop_assert!(t.end > pos && t.end <= buf.len());
                 pos = t.end;
             }

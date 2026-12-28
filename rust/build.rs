@@ -68,7 +68,7 @@ fn older() -> impl Iterator<Item = (&'static str, &'static str)> {
         .map(|(level, standard, _)| (*level, *standard))
 }
 
-const TOOLS: &[&str] = &["veraPDF", "Ghostscript"];
+const TOOLS: &[&str] = &["Ghostscript"];
 
 fn main() {
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR"));

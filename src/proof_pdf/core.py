@@ -1,8 +1,8 @@
 """Verify PDFs from Python: a thin layer over the Rust core's ``proof-pdf verify``.
 
 :func:`verify_file` runs the same command the CLI does, on one file, with the :class:`Profile` as its options and no
-config file, and returns its findings. The PDF/X level, the print checks, and veraPDF (``Profile.pdfa``) and
-Ghostscript (``Profile.tac``) when asked all run there. A check that cannot run, because its tool is missing or fails
+config file, and returns its findings. The PDF/X level, the print checks, PDF/A (``Profile.pdfa``) and Ghostscript
+(``Profile.tac``) when asked all run there. A check that cannot run, because its tool is missing or fails
 or the file could not be read, is a failure, not a silent pass.
 """
 
@@ -15,7 +15,7 @@ import shutil
 from ._internal import _core
 from .models import FileReport, Finding, Profile, Severity
 
-# Each file may fan out to veraPDF (a JVM) and Ghostscript, so a handful in flight is plenty; ``verify``'s default.
+# Each file may fan out to Ghostscript, so a handful in flight is plenty; ``verify``'s default.
 DEFAULT_JOBS = 4
 
 
@@ -23,11 +23,13 @@ async def verify_file(
     path: pathlib.Path,
     profile: Profile,
     *,
-    verapdf_bin: str = "verapdf",
+    verapdf_bin: str | None = None,
     gs_bin: str = "gs",
     timeout: float | None = None,
 ) -> FileReport:
     """Verify *path* against *profile* and return the collected findings.
+
+    PDF/A is checked by proof-pdf itself; *verapdf_bin* names a veraPDF executable to ask instead.
 
     The core runs in a worker thread with the GIL released, so the event loop stays free throughout. A profile the
     command refuses raises :class:`ValueError`.
@@ -41,12 +43,13 @@ async def _run(
     profile: Profile,
     extra: list[str],
     *,
-    verapdf_bin: str,
+    verapdf_bin: str | None,
     gs_bin: str,
     timeout: float | None,
 ) -> list[FileReport]:
     """``proof-pdf verify`` on *paths* with *profile* and the *extra* options, one report per path, in order."""
-    argv = ["proof-pdf", "--no-config", "verify", *map(str, paths), "--json", "--verapdf", verapdf_bin, "--gs", gs_bin]
+    argv = ["proof-pdf", "--no-config", "verify", *map(str, paths), "--json", "--gs", gs_bin]
+    argv += ["--verapdf", verapdf_bin] if verapdf_bin is not None else []
     argv += arguments(profile) + extra
     if timeout is not None:
         argv += ["--timeout", repr(float(timeout))]
@@ -125,14 +128,14 @@ def _number(flag: str, value: float | None) -> list[str]:
     return [flag, repr(float(value))] if value is not None else []
 
 
-def missing_tools(profile: Profile, *, verapdf_bin: str = "verapdf", gs_bin: str = "gs") -> list[str]:
+def missing_tools(profile: Profile, *, verapdf_bin: str | None = None, gs_bin: str = "gs") -> list[str]:
     """The external tools *profile* needs that cannot be found, by the executable names given (empty if all are there).
 
-    veraPDF is needed for PDF/A (``pdfa``) and Ghostscript for peak ink (``tac``). :func:`verify_file` reports a
-    missing tool as a failing finding; this lets a caller stop before a long run with one message of its own.
+    Ghostscript is needed for peak ink (``tac``), and veraPDF only when *verapdf_bin* names one. :func:`verify_file`
+    reports a missing tool as a failing finding; this lets a caller stop before a long run with one message of its own.
     """
     needed = ((verapdf_bin, profile.pdfa), (gs_bin, profile.tac))
-    return [binary for binary, wanted in needed if wanted and shutil.which(binary) is None]
+    return [binary for binary, wanted in needed if binary is not None and wanted and shutil.which(binary) is None]
 
 
 async def verify_files(
@@ -141,7 +144,7 @@ async def verify_files(
     *,
     exemptions: collections.abc.Mapping[str, str] | None = None,
     jobs: int = DEFAULT_JOBS,
-    verapdf_bin: str = "verapdf",
+    verapdf_bin: str | None = None,
     gs_bin: str = "gs",
     timeout: float | None = None,
 ) -> list[FileReport]:

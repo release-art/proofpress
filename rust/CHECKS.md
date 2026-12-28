@@ -233,7 +233,7 @@ Generated from `rust/checks.toml` by `rust/build.rs`; `cargo test` fails while t
 | `page-count` | The page count fits the rule |  | error | print | implemented |
 | `page-rotate` | Pages are not rotated |  | warning | print | implemented |
 | `output-condition` | The output intent names the expected condition |  | error | print | implemented |
-| `pdfa` | veraPDF passes the PDF/A flavour |  | error | print | implemented (veraPDF) |
+| `pdfa` | PDF/A: no rule of the flavour fails, as veraPDF judges it |  | error | print | implemented |
 | `structure` | The file can be read |  | error | print | skip: Not a check: whether the file could be read is the report's own structure and verdict |
 | `internal` | The engine itself failed on this file |  | error | x4, x4p, x5g, x5pg, x5n, x1a-2001, x3-2002, x1a-2003, x3-2003, print | skip: Raised when a check panics, which is always a bug in proof-pdf: no file is meant to trigger it, so it has no fixtures; unit tests cover it |
 | `file.header` | The file starts with a %PDF- header in its first 1024 bytes | iso-32000-2:7.5.2 | error | x4, x4p, x5g, x5pg, x5n, x1a-2001, x3-2002, x1a-2003, x3-2003, print | implemented |

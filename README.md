@@ -10,14 +10,15 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 |---|---|
 | [`proof-pdf`](#proof-pdf) | CLI and library that hold a print PDF to PDF/X, print checks and, when asked, PDF/A. |
 | [`releaseart/lualatex`](#docker-images) | TeX Live 2025 with LuaLaTeX. |
-| [`releaseart/lualatex-python`](#docker-images) | Python, `lualatex`, Ghostscript and veraPDF: everything `proof-pdf` needs, without it. A base to `pip install` it on. |
-| [`releaseart/full`](#docker-images) | `lualatex` plus Ghostscript, veraPDF and `proof-pdf`. |
+| [`releaseart/lualatex-python`](#docker-images) | Python, `lualatex` and Ghostscript: everything `proof-pdf` needs, without it. A base to `pip install` it on. |
+| [`releaseart/full`](#docker-images) | `lualatex` plus Ghostscript and `proof-pdf`. |
 
 ## proof-pdf
 
 `verify` runs four layers, each of which can be switched off:
 
-- **PDF/A** with [veraPDF](https://verapdf.org), when asked (`--pdfa`; `--flavour 2b` by default, and it needs `--pdfa`).
+- **PDF/A**, all eleven flavours, when asked (`--pdfa`; `--flavour 2b` by default, and it needs `--pdfa`): the rules of
+  [veraPDF](https://verapdf.org), built in and failing the same files. `--verapdf PATH` asks a veraPDF of your own instead.
 - **PDF/X**: every requirement of ISO 15930-7 (PDF/X-4, X-4p) and ISO 15930-8 (PDF/X-5g, X-5pg, X-5n) that a file can be
   judged on, from the output intent and metadata to fonts, colour, transparency and referenced files (`--pdfx x4` by
   default, another level with `--pdfx x4p|x5g|x5pg|x5n`, `--no-pdfx` to skip). The counts are under [Checks](#checks).
@@ -52,13 +53,14 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
 
 ```zsh
-pip install proof-pdf          # Python 3.11+; verapdf (--pdfa) and gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
+pip install proof-pdf          # Python 3.11+; gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
                                # x86-64 and arm64, Windows x64; elsewhere pip builds the Rust core, which needs rustup
 
 proof-pdf verify job/ --trim-mm 105x148 --bleed-mm 3 --exclude '*_preview.pdf'
 proof-pdf verify job/ --exempt 'manual.pdf=internal docs, never printed'   # listed with the reason, never fails
 proof-pdf verify job/ --k-only-text       # house rule: text is K-only
 proof-pdf verify card.pdf --json          # machine-readable findings, for CI
+proof-pdf verify report.pdf --no-pdfx --pdfa --flavour 2b   # PDF/A alone, as veraPDF judges it
 proof-pdf preview card.pdf --dpi 150
 proof-pdf --version                       # version, plus the commit when built from an image
 ```
@@ -82,10 +84,10 @@ or download `proof-pdf-<version>-<target>` from a [GitHub release](https://githu
 - `--exempt GLOB=reason` declares a file out of scope. It is still listed, with the reason, and never fails; the glob matches at any
   directory level (`res/**`, `*_preview.pdf`). Unlike `--exclude`, which drops files silently, an exemption stays visible in CI output.
 - **A check whose tool is missing fails, it is never skipped**: a file that can't be confirmed must not read as OK.
-- A veraPDF "device colour without an output intent" failure carries a hint saying what to add.
+- A PDF/A "device colour without an output intent" failure carries a hint saying what to add.
 - Errors fail the file and exit 1. Warnings are advisory. `--quiet` prints nothing, for exit-code-only use.
 
-`verify -j N` checks N files at once (default: up to 4). veraPDF and Ghostscript run as subprocesses and the PDF checks in worker threads,
+`verify -j N` checks N files at once (default: up to 4). Ghostscript runs as a subprocess and the PDF checks in worker threads,
 so nothing blocks the event loop.
 
 As a library the API is async: `await proof_pdf.core.verify_file(path, profile)` returns a `FileReport` of `Finding`s, and
@@ -95,7 +97,7 @@ A job's config file works from Python too. `proof_pdf.load_profile(path=None, *,
 `proof-pdf.toml`, `PROOF_PDF_CONFIG`, `PROOF_PDF_PROFILE`) and returns a `LoadedConfig`: the `Profile`, the `exclude` globs, the `exempt`
 map, and `jobs`, `timeout` and the tool names. A file the CLI would reject raises `proof_pdf.ConfigError`. Pass those to
 `core.expand_targets` and `core.verify_files`, so the CLI and your code share one definition. `core.missing_tools(profile)` names the
-tools the profile needs (veraPDF for PDF/A, Ghostscript for total ink) that are not on `PATH`, so a caller can fail early with one message.
+tools the profile needs (Ghostscript for total ink, veraPDF only when you name one) that are not on `PATH`, so a caller can fail early with one message.
 
 ### Checks
 
@@ -154,7 +156,7 @@ The print checks:
 | `page-count` | The page count fits the rule | error |
 | `page-rotate` | Pages are not rotated | warning |
 | `output-condition` | The output intent names the expected condition | error |
-| `pdfa` | veraPDF passes the PDF/A flavour (by veraPDF) | error |
+| `pdfa` | PDF/A: no rule of the flavour fails, as veraPDF judges it | error |
 | `structure` | The file can be read (not checked: Not a check: whether the file could be read is the report's own structure and verdict) | error |
 | `internal` | The engine itself failed on this file (not checked: Raised when a check panics, which is always a bug in proof-pdf: no file is meant to trigger it, so it has no fixtures; unit tests cover it) | error |
 | `file.header` | The file starts with a %PDF- header in its first 1024 bytes | error |
@@ -179,6 +181,20 @@ The print checks:
 | `object.damaged` | Every object reachable from the trailer can be read | error |
 | `object.dangling-reference` | References point at objects that exist | warning |
 <!-- /checks -->
+
+### How it is tested
+
+| Compared with veraPDF 1.30.4 | Files | Result |
+|---|---|---|
+| Public PDF/A suites (veraPDF corpus, Isartor, TWG, BFO) | 2,487 | Both give the author's verdict on every file |
+| PDF/A-1b files of those suites, with Apache PDFBox Preflight 3.0.8 too | 806 | proof-pdf and veraPDF right on 806, Preflight on 590 (755 but for [one rule](docs/benchmarks.md#with-pdfbox-preflight-at-pdfa-1b)) |
+| PDFs from the wild, at PDF/A-2b | 43,913 that veraPDF judges | Same verdict on every file; the same failed rules on all but 5 of the 42,926 proof-pdf can read |
+
+proof-pdf uses veraPDF's published rules, so this shows that it matches veraPDF, not that it is a second opinion. It needs no Java,
+and checks a single file in under 0.01 s where veraPDF takes about half a second.
+
+Behind it are over 1,400 tests, 824 PDFs built for them, and a private set of 44,608 more PDFs, which neither the PDF/A nor the PDF/X
+checks crash or hang on. The full figures, their limits and how to repeat them are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ### Proofing
 
@@ -320,7 +336,7 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work releaseart/lualatex l
 
 `releaseart/lualatex` is TeX Live 2025 (the `collection-latex`, `luatex`, `latexrecommended` and `fontsrecommended` sets plus a few common
 packages) on Debian, with no Java or Python. Add your own packages in a derived image with `tlmgr install`.
-`releaseart/lualatex-python` adds Python (the official `python` image), Ghostscript and veraPDF (with a JRE): everything `proof-pdf` needs
+`releaseart/lualatex-python` adds Python (the official `python` image) and Ghostscript: everything `proof-pdf` needs
 except `proof-pdf`, for use as a `FROM` base. `releaseart/full` is that plus the CLI.
 
 All three are published for `linux/amd64` and `linux/arm64`. `:latest` is the most recent build: the weekly one of `main`
@@ -335,7 +351,7 @@ Python 3.15 (the package supports 3.11 and later) and [PDM](https://pdm-project.
 git config core.hooksPath .githooks   # ruff + pyright before each commit
 pdm install
 bin/autoformat.sh                     # ruff format + fix, pyright
-bin/test.sh                           # pytest (integration tests skip without veraPDF and gs)
+bin/test.sh                           # rebuild the Rust core, then pytest (integration tests skip without gs and veraPDF)
 bin/docker/build.sh && bin/docker/smoke.sh
 bin/docker/test.sh                    # the whole suite inside the full image, integration tests included
 ```

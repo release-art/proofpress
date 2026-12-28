@@ -1,5 +1,6 @@
 //! The command line's arguments, as clap reads them. The `verify` options keep the Python command's names; PDF/A and
-//! peak ink are opt-in (`--pdfa`, `--tac`), since they need veraPDF and Ghostscript, and `--pdfx` takes a level.
+//! peak ink are opt-in (`--pdfa`, `--tac`), and `--pdfx` takes a level. `--tac` needs Ghostscript, and `--verapdf` has
+//! veraPDF itself judge PDF/A.
 
 use std::path::PathBuf;
 
@@ -52,7 +53,7 @@ pub(crate) struct Verify {
     /// Files to verify at once [default: 4].
     #[arg(long, short, value_parser = clap::value_parser!(u64).range(1..))]
     pub(crate) jobs: Option<u64>,
-    /// veraPDF executable [default: verapdf].
+    /// Validate PDF/A with this veraPDF executable, not the built-in checks.
     #[arg(long)]
     pub(crate) verapdf: Option<String>,
     /// Ghostscript executable [default: gs].
@@ -110,10 +111,10 @@ pub(crate) struct Layers {
     /// Skip the PDF/X checks.
     #[arg(long, conflicts_with = "pdfx")]
     pub(crate) no_pdfx: bool,
-    /// Run veraPDF's PDF/A validation (needs veraPDF).
+    /// Hold the files to PDF/A too, as veraPDF does.
     #[arg(long, overrides_with = "no_pdfa")]
     pub(crate) pdfa: bool,
-    /// veraPDF PDF/A flavour: 2b, 2a, 2u, 1b, 3b, 4...
+    /// PDF/A flavour: 1a, 1b, 2a, 2b, 2u, 3a, 3b, 3u, 4, 4e or 4f [default: 2b].
     #[arg(long)]
     pub(crate) flavour: Option<String>,
     /// Measure peak ink with Ghostscript (needs Ghostscript).

@@ -133,11 +133,11 @@ whether those bytes are a text, ASCII, byte or date string depends on the key th
   255, unbalanced parentheses, an invalid `#` escape in a name (`#G1`, a trailing `#`, or `#00`, which 7.3.5 forbids), and strings
   or names over our safety limits.
 - **Two defects that only PDF/A forbids are warnings:** an odd number of hex digits (ISO 32000 pads it with a 0; ISO 19005-2
-  forbids it) and a name that is not UTF-8 (ISO 19005-2, 6.1.8). PDF/A's verdict stays veraPDF's; the warning says early where it
-  will fail.
+  forbids it) and a name that is not UTF-8 (ISO 19005-2, 6.1.8). The PDF/A checks (`--pdfa`) judge both by veraPDF's
+  rules; the warning says so without them.
 - **Length limits from standards are checks, not safety limits.** PDF/X-4 (ISO 15930-7, 6.25) requires the PDF 1.6 Reference's
-  Table C.1 limits, among them 32,767 bytes per string inside a content stream and 127 per name, so they are PDF/X-4 checks of ours. Under PDF/A alone they stay
-  veraPDF's.
+  Table C.1 limits, among them 32,767 bytes per string inside a content stream and 127 per name, so they are PDF/X-4 checks of ours. PDF/A's own limits are rules of its profiles
+  (`rust/src/pdfa.rs`).
 
 **Dangling references: null for meaning, a reason for reporting.** ISO 32000-2 7.3.10 says a reference to an undefined object is not
 an error and reads as null, and a null value means the key is absent (7.3.7). Lookups do exactly that. But resolution records why
@@ -332,6 +332,27 @@ fonts helper, for glyph presence and width consistency.
   to `level`, the chain to logical locations, `caused_by` to related locations. There is no `--format sarif` yet. GitHub's code
   scanning needs line numbers and ignores `kind`, so there the exit code and our JSON stay the real verdict.
 
+## PDF/A
+
+`rust/src/pdfa.rs` and the folder beside it follow veraPDF, not the tiers' reading of the standard
+([`interpretations.md`](../interpretations.md) says where that shows):
+
+- **The rules are data:** veraPDF's published profiles, embedded from `rust/profiles/`. Each rule names a kind of object and a test,
+  a small JavaScript expression over its properties. `expr.rs` reads the subset the profiles use into a tree and evaluates it.
+- **The model is built as it is walked.** A `Node` has a kind, properties a rule asks for by name, and links to more nodes; the walk
+  starts at the file and enters each object once. A kind's rules include its parents' (`PDWidgetAnnot` is a `PDAnnot`). A rule on
+  something the model does not have is reported as not evaluated, never as passed.
+- **Layers:** `cos.rs` (bytes, objects, names, streams), `doc.rs` (catalog, output intents, layers), `graphics.rs` and `colour.rs`
+  (page content, resources, transparency), `fonts.rs` (fonts, their programs, glyphs), `xmp.rs` (metadata, extension schemas) and
+  `interactive.rs` (annotations, forms, signatures, actions, structure, embedded files, which are judged the same way).
+- **It reads leniently.** The same parsers with `Limits::lenient` go on past damage where veraPDF does, and `content/loose.rs` reads
+  page content its way. The PDF/X checks never see that reading.
+- **Held to veraPDF by comparison:** `tests/fixtures/pdfa/` has a file for each way a rule fails, and `expected.json` what veraPDF
+  says of it at every flavour. `bin/suites/pdfa.sh` compares the two on any PDFs.
+
+**To take a new veraPDF:** replace the profiles, change its version in the Dockerfile and `docs/interpretations.md`, and run
+`bin/suites/pdfa.sh --record`. The tests then name each rule or property that changed.
+
 ## Limits
 
 One `Limits` struct, one field per kind of structure, in one place:
@@ -365,9 +386,8 @@ One `Limits` struct, one field per kind of structure, in one place:
   and `--version` exit 0. With several files the worst code wins: refused, then timeout, then findings, then pass. A panic outside
   any check exits 70 (`EX_SOFTWARE`). The wheel's `proof-pdf` command calls the same clap code.
 - **External tools** run through `process-wrap`: a session or process group on Unix, a job object on Windows, killed when dropped.
-  Output is read on threads up to a cap, with a deadline; what was read is kept for the timeout report. veraPDF gets `-Xmx`.
-  `proc.py` goes.
-- **Threads.** Files run in parallel (`--jobs`). Within a file, veraPDF and Ghostscript run while the in-process checks do. Pages stay
+  Output is read on threads up to a cap, with a deadline; what was read is kept for the timeout report.
+- **Threads.** Files run in parallel (`--jobs`). Within a file, Ghostscript, and veraPDF when one is named, run while the in-process checks do. Pages stay
   sequential, so findings come out in the same order every time.
 
 ## The writer

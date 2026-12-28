@@ -2031,12 +2031,11 @@ status = "implemented"
 
 [[check]]
 id = "pdfa"
-title = "veraPDF passes the PDF/A flavour"
+title = "PDF/A: no rule of the flavour fails, as veraPDF judges it"
 clauses = []
 severity = "error"
 applies = ["print"]
 status = "implemented"
-tool = "veraPDF"
 
 [[check]]
 id = "structure"

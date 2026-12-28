@@ -33,10 +33,17 @@ const ALLOWED: &[(&str, &[&str])] = &[
         "checks",
         &["pipeline", "findings", "document", "common", "content", "graphics"],
     ),
+    // PDF/A, by veraPDF's rules, is a model of its own over the same tiers. Fonts and CMaps have PDF's own tokens.
+    (
+        "pdfa",
+        &[
+            "pipeline", "findings", "syntax", "document", "common", "content", "graphics",
+        ],
+    ),
     // The Python module sits beside the tiers: it hands whole files to the checks and reports back.
     ("python", &["findings", "checks", "cli", "writer", "preview", "extract"]),
     // The command line, like the Python module, hands whole files to the checks and reports back.
-    ("cli", &["findings", "checks"]),
+    ("cli", &["pipeline", "findings", "checks", "pdfa"]),
     // What `extract` recovers, read from tiers 5 to 8; vector pieces are written with the writer.
     (
         "extract",

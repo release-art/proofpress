@@ -5,7 +5,7 @@ set -euo pipefail
 wheel="$1"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-unzip -q "$wheel" -d "$work"
+python -m zipfile -e "$wheel" "$work" # the Windows runners have no unzip
 if [[ -n "${2:-}" ]]; then
   got=$(sed -n 's/^Version: //p' "$work"/*.dist-info/METADATA)
   [[ "$got" == "$2" ]] || { echo "wheel version $got, expected $2" >&2; exit 1; }

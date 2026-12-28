@@ -63,8 +63,6 @@ def _profile(name: str, mode: ColourMode, allow_k_only: bool = False) -> Profile
 @pytest.mark.parametrize("name", sorted(EXPECTED))
 async def test_the_findings_are_the_expected_ones(name, key, mode, allow_k_only):
     profile = _profile(name, mode, allow_k_only)
-    if profile.pdfa and shutil.which("verapdf") is None:
-        pytest.skip("needs veraPDF on PATH (PDF/A layer)")
     report = await core.verify_file(pathlib.Path(build.PDFS / f"{name}.pdf"), profile)
     assert {f"{f.check}/{f.severity.value}" for f in report.findings} == set(
         EXPECTED[name].get(key, EXPECTED[name][mode.value])

@@ -1,7 +1,7 @@
 """Typed values shared across the PDF verification checks.
 
 A :class:`Finding` is one thing a check noticed; a :class:`Profile` is what a
-file is being held to (a veraPDF PDF/A flavour plus the optional PDF/X-4,
+file is being held to (a PDF/A flavour plus the optional PDF/X-4,
 geometry and colour layers); a :class:`FileReport` collects everything found in
 one file.
 
@@ -81,9 +81,9 @@ class PageGeometry:
 class Profile:
     """What a PDF is checked against.
 
-    *pdfa* runs veraPDF against *flavour*, a PDF/A flavour string (``2b``, ``2a``, ``2u``, ...) passed through
-    verbatim; *tac* measures peak ink with Ghostscript, against *max_tac*. Both are off unless asked for, since they
-    need those tools. *pdfx* toggles the PDF/X checks, at *pdfx_level* (``x4``, ``x4p``, ``x5g``, ``x5pg``, ``x5n``,
+    *pdfa* holds the file to PDF/A *flavour* (``2b``, ``2a``, ``2u``, ...), failing the rules veraPDF fails; *tac*
+    measures peak ink with Ghostscript, against *max_tac*. Both are off unless asked for. *pdfx* toggles the PDF/X
+    checks, at *pdfx_level* (``x4``, ``x4p``, ``x5g``, ``x5pg``, ``x5n``,
     ``x1a-2001``, ``x3-2002``, ``x1a-2003``, ``x3-2003``) or, when that is ``None``, at the PDF/X-1a or PDF/X-3 level
     the file claims, else PDF/X-4;
     *colour* toggles the ink-coverage / overprint / rich-black / colour-space

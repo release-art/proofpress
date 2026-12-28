@@ -10,6 +10,8 @@ use super::args::{ColourMode, TargetVersions, Verify};
 use super::tools;
 use crate::checks::{self, Files, Geometry, Params, Settings};
 use crate::findings::{Check, CheckResult, Finding, Level, PDFA, Report, TAC, Verdict};
+use crate::pdfa::{self, Flavour};
+use crate::pipeline::Limits;
 
 /// A usage error: the options do not make sense together.
 #[derive(Debug, PartialEq, Eq)]
@@ -54,8 +56,9 @@ pub(crate) struct Plan {
     pub(crate) file_alone: bool,
 }
 
-/// An external tool `verify` runs on each file.
+/// What `verify` runs on each file beside the core's checks: PDF/A, and the external tools.
 pub(crate) enum Tool {
+    Pdfa(Flavour),
     Verapdf {
         program: String,
         flavour: String,
@@ -70,8 +73,12 @@ pub(crate) enum Tool {
 }
 
 impl Tool {
-    fn run(&self, path: &Path) -> (&'static Check, tools::Verdict) {
+    fn run(&self, path: &Path, bytes: &[u8]) -> (&'static Check, tools::Verdict) {
         match self {
+            Self::Pdfa(flavour) => {
+                let findings = pdfa::verify(bytes, *flavour, &Limits::default());
+                (PDFA, tools::Verdict::from(findings))
+            }
             Self::Verapdf {
                 program,
                 flavour,
@@ -133,12 +140,21 @@ pub(crate) fn plan(o: &Verify) -> Result<Plan, Usage> {
     let timeout = Duration::from_secs_f64(o.timeout.unwrap_or(900.0).max(0.0));
     let mut tools = Vec::new();
     if o.layers.pdfa {
-        let program = o.verapdf.clone().unwrap_or_else(|| "verapdf".to_owned());
-        let flavour = o.layers.flavour.clone().unwrap_or_else(|| "2b".to_owned());
-        tools.push(Tool::Verapdf {
-            program,
-            flavour,
-            timeout,
+        let name = o.layers.flavour.clone().unwrap_or_else(|| "2b".to_owned());
+        let flavour = Flavour::from_name(&name).ok_or_else(|| {
+            let known: Vec<&str> = pdfa::FLAVOURS.iter().map(|f| f.name).collect();
+            Usage(format!(
+                "--flavour {name}: not a PDF/A flavour (choose from {})",
+                known.join(", ")
+            ))
+        })?;
+        tools.push(match o.verapdf.clone() {
+            Some(program) => Tool::Verapdf {
+                program,
+                flavour: flavour.name.to_owned(),
+                timeout,
+            },
+            None => Tool::Pdfa(flavour),
         });
     }
     if o.layers.tac {
@@ -337,7 +353,7 @@ pub(crate) fn verify(path: &Path, plan: &Plan, exemptions: &[(GlobMatcher, Strin
         let tools: Vec<_> = plan
             .tools
             .iter()
-            .map(|tool| scope.spawn(move || tool.run(path)))
+            .map(|tool| scope.spawn(|| tool.run(path, &bytes)))
             .collect();
         let report = combined(&path.display().to_string(), &bytes, plan);
         (
@@ -451,5 +467,23 @@ mod tests {
         let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
         let geometry = plan(&o).unwrap().settings.params.geometry.unwrap();
         assert_eq!((geometry.binding, geometry.trim_w_mm), (checks::Binding::Right, 100.0));
+    }
+
+    #[test]
+    fn pdfa_is_built_in_unless_a_verapdf_is_named() {
+        let tools = |more: &[&str]| {
+            let words = ["proof-pdf", "verify", "x.pdf", "--pdfa"].iter().chain(more);
+            let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
+            plan(&o).map(|p| p.tools)
+        };
+        let own = tools(&["--flavour", "3U"]).unwrap();
+        assert!(matches!(own.as_slice(), [Tool::Pdfa(flavour)] if flavour.name == "3u"));
+        let named = tools(&["--verapdf", "vera"]).unwrap();
+        assert!(matches!(named.as_slice(), [Tool::Verapdf { program, .. }] if program == "vera"));
+        let wrong = tools(&["--flavour", "2x"]).err().map(|Usage(wrong)| wrong).unwrap();
+        assert!(
+            wrong.starts_with("--flavour 2x: not a PDF/A flavour (choose from 1a, 1b,"),
+            "{wrong}"
+        );
     }
 }
