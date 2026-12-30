@@ -46,7 +46,13 @@ impl Base {
                     return Some("hyphen".to_owned());
                 }
                 let mut buf = [0u8; 64];
-                agl::char_to_name(ch, &mut buf).map(str::to_owned)
+                // The list has two names for these, and PDF's tables the other one.
+                let name = agl::char_to_name(ch, &mut buf).map(|name| match name {
+                    "ilde" => "tilde",
+                    "middot" => "periodcentered",
+                    _ => name,
+                });
+                name.map(str::to_owned)
             }
         }
     }
@@ -174,6 +180,10 @@ mod tests {
         assert_eq!(name(Base::WinAnsi, 0xA0).as_deref(), Some("space"));
         assert_eq!(name(Base::WinAnsi, 0xAD).as_deref(), Some("hyphen"));
         assert_eq!(name(Base::WinAnsi, 0xE9).as_deref(), Some("eacute"));
+        assert_eq!(name(Base::WinAnsi, 0xB7).as_deref(), Some("periodcentered"));
+        assert_eq!(name(Base::MacRoman, 0xE1).as_deref(), Some("periodcentered"));
+        assert_eq!(name(Base::WinAnsi, 0x98).as_deref(), Some("tilde"));
+        assert_eq!(name(Base::MacRoman, 0xF7).as_deref(), Some("tilde"));
         assert_eq!(name(Base::WinAnsi, 0x10).as_deref(), None);
         assert_eq!(name(Base::MacRoman, b'a').as_deref(), Some("a"));
         assert_eq!(name(Base::MacRoman, 0x8E).as_deref(), Some("eacute"));

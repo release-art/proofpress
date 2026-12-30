@@ -1562,6 +1562,7 @@ dependencies = [
  "hayro",
  "hayro-ccitt",
  "hayro-cmap",
+ "hayro-font",
  "hayro-jbig2",
  "hayro-jpeg2000",
  "insta",

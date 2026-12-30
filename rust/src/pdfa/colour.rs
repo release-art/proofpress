@@ -7,7 +7,7 @@ use super::cos::{self, Cos, latin1};
 use super::doc::Profile;
 use super::graphics::{alone, unicode_name};
 use super::{Cx, Link, Thing};
-use crate::document::{Object, Value};
+use crate::document::{Document, Object, Value};
 
 /// A colour space that is made of others, and the resources their names are looked up in.
 #[derive(Clone, Copy)]
@@ -263,10 +263,10 @@ impl<'a> Space<'a> {
             .link(),
             Self::Icc(icc) => icc_based(icc.clone(), overprint, opm),
             Self::Separation(s) => separation(cx, *s),
-            Self::DeviceN(s) => device_n(*s),
+            Self::DeviceN(s) => device_n(cx, *s),
             Self::Indexed(s) => {
                 let s = *s;
-                Thing::of("PDIndexed", &s.array)
+                s.thing(cx, "PDIndexed")
                     .links(move |cx| s.other_node(cx, 1).into_iter().collect())
                     .link()
             }
@@ -285,6 +285,22 @@ impl<'a> Space<'a> {
 }
 
 impl<'a> Special<'a> {
+    /// Its node, entered once. One that is no object of its own has to be told by all its rules depend on: through names in
+    /// the resources it can lead back to itself, or to others many times over.
+    fn thing(&self, cx: &Cx<'a>, kind: &'static str) -> Thing<'a> {
+        let thing = Thing::of(kind, &self.array);
+        if self.array.num.is_some() {
+            return thing;
+        }
+        let resources = self.resources.map(|r| std::ptr::from_ref(r.object));
+        let blending = cx.graphics.blending.borrow().as_ref().map(Space::key);
+        let default = self.default;
+        thing.id(format!(
+            "{:p} {resources:?} {default} {blending:?} {kind}",
+            self.array.object
+        ))
+    }
+
     /// The colour space at `place` of the array, as a node: veraPDF takes one it cannot read for `DeviceGray`.
     fn other_node(&self, cx: &Cx<'a>, place: usize) -> Option<Link<'a>> {
         alone(cx, &self.other(place).unwrap_or(Space::Device("DeviceGray")))
@@ -371,7 +387,8 @@ fn separation<'a>(cx: &Cx<'a>, space: Special<'a>) -> Link<'a> {
             met.inconsistent.insert(name.clone());
         }
     }
-    Thing::of("PDSeparation", &space.array)
+    space
+        .thing(cx, "PDSeparation")
         .prop("name", name.clone())
         .ask(move |property, cx| {
             let consistent = || !cx.graphics.separations.borrow().inconsistent.contains(&name);
@@ -404,6 +421,14 @@ fn same_ink(left: &Special<'_>, right: &Special<'_>) -> bool {
         }
 }
 
+/// Whether two values of a document are the same as [`same`] compares them; none is the same as none.
+pub(crate) fn same_value(doc: &Document, left: &Object, right: &Object, depth: usize) -> bool {
+    match (Cos::new(doc, left), Cos::new(doc, right)) {
+        (Some(l), Some(r)) => same(&l, &r, depth),
+        (l, r) => l.is_none() && r.is_none(),
+    }
+}
+
 /// Whether two values are the same as veraPDF compares them: references followed, an integer never a real, and streams
 /// by their data as stored, whatever its filters.
 fn same(left: &Cos<'_>, right: &Cos<'_>, depth: usize) -> bool {
@@ -412,10 +437,7 @@ fn same(left: &Cos<'_>, right: &Cos<'_>, depth: usize) -> bool {
     }
     match (&left.object.value, &right.object.value) {
         (Value::Array(lefts), Value::Array(rights)) => {
-            let same = |(l, r): (&Object, &Object)| match (Cos::new(left.doc, l), Cos::new(right.doc, r)) {
-                (Some(l), Some(r)) => same(&l, &r, depth + 1),
-                (l, r) => l.is_none() && r.is_none(),
-            };
+            let same = |(l, r): (&Object, &Object)| same_value(left.doc, l, r, depth + 1);
             lefts.len() == rights.len() && lefts.iter().zip(rights).all(same)
         }
         (Value::Dict(_), Value::Dict(_)) => {
@@ -443,7 +465,7 @@ fn same(left: &Cos<'_>, right: &Cos<'_>, depth: usize) -> bool {
     }
 }
 
-fn device_n(space: Special<'_>) -> Link<'_> {
+fn device_n<'a>(cx: &Cx<'a>, space: Special<'a>) -> Link<'a> {
     let array = space.array;
     let names = array.at(1).map_or_default(|n| n.items());
     let attributes = array.at(4).filter(Cos::is_dict);
@@ -457,7 +479,8 @@ fn device_n(space: Special<'_>) -> Link<'_> {
         matches!(name.as_str(), "None" | "Cyan" | "Magenta" | "Yellow" | "Black") || described.contains(&name)
     });
     let count = array.at(1).and_then(|n| n.object.array()).map_or(0, <[Object]>::len);
-    Thing::of("PDDeviceN", &array)
+    space
+        .thing(cx, "PDDeviceN")
         .prop("areColorantsPresent", present)
         .prop("nrComponents", count)
         .links(move |cx| {

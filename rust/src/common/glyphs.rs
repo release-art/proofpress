@@ -15,7 +15,7 @@ use read_fonts::ps::cff::CffFontRef;
 use read_fonts::ps::type1::Type1Font;
 use read_fonts::ps::{Sid, agl};
 use read_fonts::tables::cmap::{Cmap, CmapSubtable, PlatformId};
-use read_fonts::types::GlyphId;
+use read_fonts::types::{GlyphId, Tag};
 use read_fonts::{FontRef, TableProvider};
 
 use super::encoding::{Base, Encoding};
@@ -220,21 +220,13 @@ fn truetype(doc: &Document, font: &Dict, encoding: Encoding) -> Box<dyn Fn(u8) -
                 // 9.6.6.4 leaves the glyph to the reader.
                 return Look::Unjudged;
             }
-            [0, 0xF000, 0xF100, 0xF200]
-                .iter()
-                .find_map(|base| ms.as_ref()?.map_codepoint(base + u32::from(code)))
+            ms.and_then(|table| symbol(&table, code))
                 .or_else(|| mac?.map_codepoint(code))
         } else {
             let Some(glyph) = name(code) else {
                 return Look::Notdef;
             };
-            let unicode = subtable(&program, 3, 1);
-            let mac = subtable(&program, 1, 0);
-            unicode
-                .zip(agl::name_to_char(&glyph))
-                .and_then(|(t, ch)| t.map_codepoint(ch))
-                .or_else(|| mac.zip(mac_code(&glyph)).and_then(|(t, c)| t.map_codepoint(c)))
-                .or_else(|| post_glyph(&program, &glyph))
+            by_name(&program, &glyph)
         };
         match gid.filter(|g| g.to_u32() != 0) {
             Some(gid) => Look::Glyph(sfnt_advance(&program, gid)),
@@ -243,12 +235,79 @@ fn truetype(doc: &Document, font: &Dict, encoding: Encoding) -> Box<dyn Fn(u8) -
     })
 }
 
+/// The glyph of the TrueType program `data` that readers show for `code`, whose glyph name is `name`: as 9.6.6.4 says, and
+/// where that leads to none, by the other of the name (first when `named`) and the code, in any `cmap` subtable.
+pub(crate) fn shown(data: &[u8], code: u8, name: &str, named: bool) -> Option<u16> {
+    let program = FontRef::new(data).ok()?;
+    let count = program.maxp().map_or(0, |maxp| u32::from(maxp.num_glyphs()));
+    let is_glyph = |gid: &GlyphId| gid.to_u32() != 0 && gid.to_u32() < count;
+    let anywhere = |code: u32| subtables(&program).find_map(|(_, _, table)| table.map_codepoint(code).filter(is_glyph));
+    let by_name = || {
+        // Such as `a.sc`, whose text is no more than `a`.
+        let variant = name.contains('.').then(|| own_name(&program, name)).flatten();
+        let unicode = || anywhere(agl::name_to_char(name)?.into());
+        let known = variant.or_else(|| by_name(&program, name)).filter(is_glyph);
+        let own = || own_name(&program, name).filter(is_glyph);
+        known.or_else(unicode).or_else(own)
+    };
+    let by_code = || {
+        let own = subtable(&program, 3, 0).and_then(|table| symbol(&table, code));
+        let mac = || subtable(&program, 1, 0)?.map_codepoint(code).filter(is_glyph);
+        own.filter(is_glyph).or_else(mac).or_else(|| anywhere(code.into()))
+    };
+    let gid = if named {
+        by_name().or_else(by_code)
+    } else {
+        by_code().or_else(by_name)
+    };
+    gid.and_then(|gid| u16::try_from(gid.to_u32()).ok())
+}
+
+/// The glyph for a glyph name: through the Unicode (3,1) `cmap`, else the Macintosh Roman (1,0) one, else `post`.
+fn by_name(program: &FontRef<'_>, glyph: &str) -> Option<GlyphId> {
+    let unicode = subtable(program, 3, 1).zip(agl::name_to_char(glyph));
+    let mac = || subtable(program, 1, 0).zip(mac_code(glyph));
+    unicode
+        .and_then(|(t, ch)| t.map_codepoint(ch))
+        .or_else(|| mac().and_then(|(t, c)| t.map_codepoint(c)))
+        .or_else(|| post_glyph(program, glyph))
+}
+
+/// The glyph the program itself calls `name`, in `post` or in its CFF outlines.
+fn own_name(program: &FontRef<'_>, name: &str) -> Option<GlyphId> {
+    let compact = || {
+        let table = program.table_data(Tag::new(b"CFF "))?;
+        let cff = CffFontRef::new_cff(table.as_bytes(), 0, None).ok()?;
+        let charset = cff.charset();
+        let is_it = |gid: &GlyphId| {
+            let given = charset.as_ref().and_then(|c| c.string_id(*gid));
+            let given = given.and_then(|sid| cff.string(sid));
+            given == Some(name.as_bytes())
+        };
+        (0..cff.num_glyphs()).map(GlyphId::new).find(is_it)
+    };
+    post_glyph(program, name).or_else(compact)
+}
+
+/// The glyph the (3,0) `cmap` gives `code`, as itself or in the 0xF000 to 0xF2FF range.
+fn symbol(table: &CmapSubtable<'_>, code: u8) -> Option<GlyphId> {
+    let mut bases = [0, 0xF000, 0xF100, 0xF200].into_iter();
+    bases.find_map(|base: u32| table.map_codepoint(base + u32::from(code)))
+}
+
+/// The subtables of the `cmap` that can be read, each with its platform and encoding.
+fn subtables<'a>(program: &FontRef<'a>) -> impl Iterator<Item = (PlatformId, u16, CmapSubtable<'a>)> {
+    let cmap: Option<Cmap<'a>> = program.cmap().ok();
+    cmap.into_iter().flat_map(|cmap| {
+        let records = cmap.encoding_records().iter();
+        records.filter_map(move |r| Some((r.platform_id(), r.encoding_id(), r.subtable(cmap.offset_data()).ok()?)))
+    })
+}
+
 fn subtable<'a>(program: &FontRef<'a>, platform: u16, encoding: u16) -> Option<CmapSubtable<'a>> {
-    let cmap: Cmap<'a> = program.cmap().ok()?;
-    cmap.encoding_records()
-        .iter()
-        .find(|r| r.platform_id() == PlatformId::new(platform) && r.encoding_id() == encoding)
-        .and_then(|r| r.subtable(cmap.offset_data()).ok())
+    let mut all = subtables(program);
+    all.find(|(p, e, _)| *p == PlatformId::new(platform) && *e == encoding)
+        .map(|(_, _, table)| table)
 }
 
 /// The Macintosh Roman code of a glyph name, for a (1,0) `cmap`.
@@ -403,6 +462,39 @@ mod tests {
 
     fn glyph(width: f64) -> Look {
         Look::Glyph(Some(width))
+    }
+
+    #[test]
+    fn the_glyphs_readers_show() {
+        use crate::common::sfnt::with_tables;
+        // By name, by a name made of a number, and by the code where the name leads nowhere, or the other way round.
+        assert_eq!(shown(TTF, 0, "A", true), shown(TTF, 65, "", false));
+        assert!(shown(TTF, 65, "", false).is_some());
+        assert_eq!(shown(TTF, 66, "uni0041", true), shown(TTF, 65, "", false));
+        assert_eq!(shown(TTF, 66, "uni0041", false), shown(TTF, 66, "", false));
+        assert_eq!(shown(TTF, 65, "g7", true), shown(TTF, 65, "", false));
+        assert_eq!(shown(TTF, 7, "B", false), shown(TTF, 66, "", false));
+        assert_eq!(shown(TTF, 7, "none", true), None);
+        assert_eq!(shown(b"none", 65, "A", true), None);
+        for other in [SYMBOL_TTF, MAC_TTF] {
+            assert!(shown(other, 65, "A", false).is_some());
+        }
+        // A subtable of whole Unicode, format 12, with one group: 65 leads to glyph 2.
+        // Beside it one that is not there.
+        let parts: [&[u16]; 2] = [
+            &[0, 2, 1, 0, 0, 999, 3, 10, 0, 20],
+            &[12, 0, 0, 28, 0, 0, 0, 1, 0, 65, 0, 65, 0, 2],
+        ];
+        let cmap: Vec<u8> = parts.concat().into_iter().flat_map(u16::to_be_bytes).collect();
+        let whole = with_tables(TTF, vec![(*b"cmap", Some(cmap)), (*b"post", None)]).unwrap();
+        assert_eq!(shown(&whole, 0, "A", true), Some(2));
+        assert_eq!(shown(&whole, 65, "", false), Some(2));
+        // Outlines with names of their own.
+        let bare = with_tables(CFF_OTF, vec![(*b"cmap", None), (*b"post", None)]).unwrap();
+        assert!(shown(&bare, 0, "A", true).is_some());
+        assert_eq!(shown(&bare, 0, "A.sc", true), None);
+        let broken = with_tables(TTF, vec![(*b"CFF ", Some(vec![0]))]).unwrap();
+        assert_eq!(shown(&broken, 0, "none.sc", true), None);
     }
 
     #[test]

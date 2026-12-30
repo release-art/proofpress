@@ -1,6 +1,7 @@
 //! Font programs: which glyphs they have, by name, code or CID, and how wide those are. Widths are for 1000 units an em.
 
 use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
 
 use read_fonts::FontRead;
 use read_fonts::ps::Sid;
@@ -52,23 +53,29 @@ pub(crate) struct Named {
     /// The glyph its own encoding gives each code: its name, and its width.
     codes: Vec<Option<(String, f32)>>,
     /// A CFF program's widths, by glyph index; none for a Type 1 program.
-    glyphs: Vec<f32>,
+    pub(crate) glyphs: Vec<f32>,
     /// The width of a glyph whose own program states none.
     default: f32,
 }
 
+/// A Type 1 program up to and with `eexec`, and what it enciphers, with the zeros and the `cleartomark` after that.
+fn parts(data: &[u8]) -> Option<(&[u8], &[u8])> {
+    let at = data.windows(5).position(|w| w == b"eexec")? + 5;
+    let head = data.get(..at).unwrap_or_default();
+    let enciphered = data.get(at..).unwrap_or_default();
+    // veraPDF takes a form feed for white space here too, though the enciphered part may begin with one, and does
+    // not know that part in hexadecimal, or in the segments a program has outside PDF.
+    let start = enciphered.iter().take_while(|b| b" \t\r\n\x0C".contains(b)).count();
+    let enciphered = enciphered.get(start..).unwrap_or_default();
+    let end = enciphered.windows(11).position(|w| w == b"cleartomark");
+    let enciphered = enciphered.get(..end.map_or(enciphered.len(), |end| end + 11));
+    Some((head, enciphered.unwrap_or_default()))
+}
+
 impl Named {
     fn type1(data: &[u8]) -> Option<Self> {
-        let at = data.windows(5).position(|w| w == b"eexec")? + 5;
-        let head = data.get(..at).unwrap_or_default();
-        let enciphered = data.get(at..).unwrap_or_default();
-        // veraPDF takes a form feed for white space here too, though the enciphered part may begin with one, and does
-        // not know that part in hexadecimal, or in the segments a program has outside PDF.
-        let start = enciphered.iter().take_while(|b| b" \t\r\n\x0C".contains(b)).count();
-        let enciphered = enciphered.get(start..).unwrap_or_default();
-        let end = enciphered.windows(11).position(|w| w == b"cleartomark");
-        let enciphered = enciphered.get(..end.map_or(enciphered.len(), |end| end + 11));
-        let private = decipher(enciphered.unwrap_or_default(), 55665, 4);
+        let (head, enciphered) = parts(data)?;
+        let private = decipher(enciphered, 55665, 4);
         let scale = first_of_matrix(head).unwrap_or(0.001) * 1000.0;
         #[expect(clippy::cast_possible_truncation, reason = "a width, cut off as veraPDF does")]
         let scaled = |width: f64| (width * scale).trunc() as f32;
@@ -178,8 +185,59 @@ struct Private<'a> {
     /// `/lenIV`: how many bytes a glyph's program begins with that count for nothing. veraPDF deciphers one that is not
     /// enciphered (-1) all the same.
     skip: usize,
+    plain: bool,
     /// The widths subroutines state.
     subroutines: HashMap<i64, f64>,
+    /// Where its glyphs are.
+    places: Vec<Place>,
+    /// Where the number after `/CharStrings` is.
+    count: Range<usize>,
+}
+
+/// Where a glyph is in the private part of a Type 1 program.
+pub(crate) struct Place {
+    pub(crate) name: Vec<u8>,
+    /// Where its entry begins, with the name.
+    pub(crate) start: usize,
+    /// Where the length of its program is, and that program.
+    pub(crate) length: Range<usize>,
+    pub(crate) program: Range<usize>,
+}
+
+/// What a Type 1 program is made of, for `repair` to put together anew.
+pub(crate) struct Type1<'a> {
+    /// Up to and with `eexec`.
+    pub(crate) head: &'a [u8],
+    /// The private part, deciphered, less its first four bytes, up to and with `closefile`.
+    pub(crate) private: Vec<u8>,
+    pub(crate) glyphs: Vec<Place>,
+    pub(crate) count: Range<usize>,
+    /// How many bytes a glyph's program begins with that count for nothing.
+    pub(crate) skip: usize,
+    /// Whether its glyphs' programs are not enciphered: veraPDF deciphers them all the same.
+    pub(crate) plain: bool,
+    /// Widths for 1000 units an em, of one unit of the program's.
+    pub(crate) scale: f64,
+}
+
+impl<'a> Type1<'a> {
+    pub(crate) fn read(data: &'a [u8]) -> Option<Self> {
+        let (head, enciphered) = parts(data)?;
+        let private = decipher(enciphered, 55665, 4);
+        let mut reader = Private::new(&private);
+        reader.widths()?;
+        let (glyphs, count, skip, end) = (reader.places, reader.count, reader.skip, reader.at);
+        let plain = reader.plain;
+        Some(Self {
+            head,
+            private: private.get(..end).unwrap_or_default().to_vec(),
+            glyphs,
+            count,
+            skip,
+            plain,
+            scale: first_of_matrix(head).unwrap_or(0.001) * 1000.0,
+        })
+    }
 }
 
 impl<'a> Private<'a> {
@@ -190,12 +248,15 @@ impl<'a> Private<'a> {
             token: Some(Kind::BraceOpen),
             number: 0,
             skip: 4,
+            plain: false,
             subroutines: HashMap::new(),
+            places: Vec::new(),
+            count: 0..0,
         }
     }
 
     /// The width of each glyph that states one: `None` for a program that cannot be read, or without glyphs.
-    fn widths(mut self) -> Option<HashMap<String, f64>> {
+    fn widths(&mut self) -> Option<HashMap<String, f64>> {
         let mut widths = None;
         let mut found = false;
         while self.token.is_some() {
@@ -210,6 +271,7 @@ impl<'a> Private<'a> {
                     self.next()?;
                     if let Some(Kind::Integer(skip)) = self.token {
                         self.skip = usize::try_from(skip).unwrap_or(0);
+                        self.plain = skip < 0;
                     }
                 }
                 _ => {}
@@ -251,12 +313,15 @@ impl<'a> Private<'a> {
         let Some(Kind::Integer(count)) = self.token else {
             return Some(());
         };
+        self.count = self.last_word();
+        self.places.clear();
         // `dict dup begin`
         for _ in 0..3 {
             self.next()?;
         }
         for _ in 0..count {
             self.next()?;
+            let start = self.last_word().start;
             let name = match self.token {
                 Some(Kind::Name(name)) => name,
                 // Fewer than stated.
@@ -267,7 +332,15 @@ impl<'a> Private<'a> {
             let Some(Kind::Integer(_)) = self.token else {
                 return None;
             };
+            let length = self.last_word();
+            let size = usize::try_from(self.number).ok()?;
             let program = self.program(false)?;
+            self.places.push(Place {
+                name: name.to_vec(),
+                start,
+                length,
+                program: self.at - size..self.at,
+            });
             let widths = widths.get_or_insert_default();
             widths.extend(self.stated(&program).map(|width| (latin1(name), width)));
             self.next()?;
@@ -302,7 +375,7 @@ impl<'a> Private<'a> {
     /// The program that has as many bytes as the number just read. veraPDF skips one blank before a
     /// glyph's and `all` before a subroutine's, though its first bytes may look like some.
     fn program(&mut self, all: bool) -> Option<Vec<u8>> {
-        let length = usize::try_from(self.number).ok()?;
+        let length = usize::try_from(self.number).unwrap_or(usize::MAX);
         // `RD` or `-|`
         self.blanks(usize::MAX);
         if self.data.get(self.at) == Some(&b'-') {
@@ -314,6 +387,15 @@ impl<'a> Private<'a> {
         let program = self.data.get(self.at..)?.get(..length)?;
         self.at += length;
         Some(decipher(program, 4330, self.skip))
+    }
+
+    /// Where the word just read is: the name or the number before this place, which has no blanks in it.
+    fn last_word(&self) -> Range<usize> {
+        let read = self.data.get(..self.at).unwrap_or_default();
+        let length = read.iter().rev().position(|b| lexer::is_white(*b) || *b == b'/');
+        let start = self.at - length.unwrap_or(self.at);
+        // The slash is part of a name.
+        start - usize::from(start.checked_sub(1).and_then(|at| read.get(at)) == Some(&b'/'))..self.at
     }
 
     /// Skip at most `most` blanks.
@@ -439,14 +521,24 @@ fn top_dict<'a>(font: &CffFontRef<'a>) -> &'a [u8] {
     cff.and_then(|cff| cff.top_dicts().get(0)).unwrap_or_default()
 }
 
-/// Whether every real number in `dict` is one; veraPDF reads no CFF program where one is not.
-fn reals_are_numbers(dict: &[u8]) -> bool {
+/// The operators of `dict`, each with the first of its numbers. `None` when a real number is none: veraPDF reads no CFF
+/// program that has one.
+fn first_numbers(dict: &[u8]) -> Option<Vec<(u32, f64)>> {
+    let mut out = Vec::new();
+    let mut first = None;
     let mut rest = dict.iter().copied();
-    while let Some(first) = rest.next() {
-        match first {
-            12 | 247..=254 => rest.by_ref().take(1).for_each(drop),
-            28 => rest.by_ref().take(2).for_each(drop),
-            29 => rest.by_ref().take(4).for_each(drop),
+    while let Some(byte) = rest.next() {
+        // What follows, as a whole number.
+        let mut next = |count: usize| rest.by_ref().take(count).fold(0_u32, |n, b| n << 8 | u32::from(b));
+        let number: f64 = match byte {
+            0..=21 => {
+                let op = if byte == 12 { 12 << 8 | next(1) } else { byte.into() };
+                out.extend(Some(op).zip(first.take()));
+                continue;
+            }
+            // Two bytes and four, with their sign.
+            28 => f64::from((next(2) << 16).cast_signed() >> 16),
+            29 => f64::from(next(4).cast_signed()),
             30 => {
                 let mut text = String::new();
                 'digits: for byte in rest.by_ref() {
@@ -461,14 +553,15 @@ fn reals_are_numbers(dict: &[u8]) -> bool {
                         }
                     }
                 }
-                if text.parse::<f32>().is_err() {
-                    return false;
-                }
+                text.parse().ok()?
             }
-            _ => {}
-        }
+            247..=250 => (f64::from(byte) - 247.0) * 256.0 + 108.0 + f64::from(next(1)),
+            251..=254 => (251.0 - f64::from(byte)) * 256.0 - 108.0 - f64::from(next(1)),
+            _ => f64::from(byte) - 139.0,
+        };
+        first.get_or_insert(number);
     }
-    true
+    Some(out)
 }
 
 /// The DICTs of a CFF program: its own, its fonts' and their private ones.
@@ -551,9 +644,11 @@ impl Keyed {
 }
 
 fn cff(data: &[u8]) -> Option<Program> {
-    let font = CffFontRef::new_cff(data, 0, None)
-        .ok()
-        .filter(|font| dicts(data, top_dict(font)).into_iter().all(reals_are_numbers))?;
+    let font = CffFontRef::new_cff(data, 0, None).ok().filter(|font| {
+        dicts(data, top_dict(font))
+            .into_iter()
+            .all(|dict| first_numbers(dict).is_some())
+    })?;
     if !font.is_cid() {
         return Named::cff(&font).map(Program::Named);
     }
@@ -569,32 +664,41 @@ fn cff_widths(font: &CffFontRef<'_>) -> Vec<f32> {
     let glyphs = (0..font.num_glyphs()).map(GlyphId::new);
     let widths = glyphs.map(|gid| {
         let index = font.subfont_index(gid)?;
-        let part = parts
-            .entry(index)
-            .or_insert_with(|| font.subfont(index, &[]).ok())
-            .as_ref()?;
+        let read = || Some((font.subfont(index, &[]).ok()?, cff_scale(font, index)));
+        let (part, scale) = parts.entry(index).or_insert_with(read).as_ref()?;
         let Ok(width) = font.evaluate_charstring(part, gid, &[], &mut NullSink) else {
             // Damaged after its width, perhaps, which is all that this reads. It rounds, and veraPDF does not.
             return font.advance(part, gid, &[], Some(1000.0)).ok()?;
         };
         let width = width.unwrap_or_default().to_f64();
-        let matrices = [font.matrix(), part.matrix()].into_iter().flatten();
-        // ponytail: `read-fonts` rounds the matrix to a whole number of units an em, which is 0.04 off at the most
-        let scales: Vec<f64> = matrices.map(|m| m.matrix.xx.to_f64() / f64::from(m.scale)).collect();
-        let scale = if scales.is_empty() {
-            0.001
-        } else {
-            scales.iter().product()
-        };
         #[expect(clippy::cast_possible_truncation, reason = "a width")]
-        Some((width * scale * 1000.0) as f32)
+        Some((width * scale) as f32)
     });
     widths.map(|width| width.unwrap_or(-1.0)).collect()
 }
 
+/// How much one unit of a CFF program is, for 1000 units an em, or of its part `index`, in one that has parts.
+///
+/// Not from `read-fonts`, which rounds the matrices.
+pub(crate) fn cff_scale(font: &CffFontRef<'_>, index: u16) -> f64 {
+    const FONT_MATRIX: u32 = 0x0C07;
+    let all = dicts(font.data(), top_dict(font));
+    let part = all.get(usize::from(index) + 1).filter(|_| font.is_cid());
+    let scale = |dict: &&[u8]| {
+        let matrix = first_numbers(dict)?.into_iter().rfind(|(op, _)| *op == FONT_MATRIX);
+        matrix.map(|(_, scale)| scale)
+    };
+    let scales: Vec<f64> = all.first().into_iter().chain(part).filter_map(scale).collect();
+    if scales.is_empty() {
+        1.0
+    } else {
+        scales.iter().product::<f64>() * 1000.0
+    }
+}
+
 /// The names or CIDs a charset gives the glyphs, in their order. As in veraPDF, the last range of a charset counts
 /// whole, even where it goes on past the last glyph.
-fn sids(charset: &Charset<'_>) -> Vec<u16> {
+pub(crate) fn sids(charset: &Charset<'_>) -> Vec<u16> {
     let ranges: Vec<(u16, u16)> = match charset.kind() {
         CharsetKind::Custom(CustomCharset::Format1(c)) => {
             c.ranges().iter().map(|r| (r.first.get(), r.n_left.into())).collect()
@@ -644,7 +748,7 @@ const SEGMENTS: usize = 1 << 20;
 pub(crate) struct TrueType {
     data: Vec<u8>,
     widths: Vec<f32>,
-    count: u16,
+    pub(crate) count: u16,
     /// `None` without a `cmap` table.
     cmap: Option<Vec<Subtable>>,
     post: HashMap<String, u16>,
@@ -666,7 +770,7 @@ fn long(data: &[u8], at: usize) -> Option<usize> {
 
 impl TrueType {
     /// Read the tables the rules need; `None` when one of them is cut short, or there are no widths.
-    fn read(data: Vec<u8>) -> Option<Self> {
+    pub(crate) fn read(data: Vec<u8>) -> Option<Self> {
         let mut tables = HashMap::new();
         for i in 0..usize::from(short(&data, 4)?) {
             let at = 12 + 16 * i;
@@ -732,7 +836,7 @@ impl TrueType {
     }
 
     /// The glyph for the glyph name of a font that is not symbolic, 0 for none.
-    fn named(&self, name: &str) -> u16 {
+    pub(crate) fn named(&self, name: &str) -> u16 {
         let found = |table: Option<&Subtable>, code: Option<u32>| self.glyph(table?, code?).filter(|gid| *gid != 0);
         let unicode = || names::unicode(name).and_then(|text| text.chars().next()).map(u32::from);
         found(self.subtable(3, 1), unicode())
@@ -746,6 +850,19 @@ impl TrueType {
         let table = self.subtable(3, 0)?;
         let high = table.codes.first().map(|run| run.first & 0xFF00)?;
         matches!(high, 0 | 0xF000 | 0xF100 | 0xF200).then(|| self.glyph(table, high + code))?
+    }
+
+    /// The glyph for a code as it is: the (3,0) subtable's, the (1,0) one's or any.
+    pub(crate) fn by_code(&self, code: u32) -> Option<u16> {
+        let some = |gid: &u16| *gid != 0;
+        let mac = || self.subtable(1, 0).and_then(|t| self.glyph(t, code)).filter(some);
+        let any = || {
+            self.cmap
+                .iter()
+                .flatten()
+                .find_map(|t| self.glyph(t, code).filter(some))
+        };
+        self.symbol(code).filter(some).or_else(mac).or_else(any)
     }
 
     /// Whether there is a glyph for `code`, given its glyph name when the font is not symbolic and has an encoding.
@@ -779,7 +896,7 @@ impl TrueType {
     }
 
     /// The width of a glyph: past the widths the last one's, past the glyphs the first one's.
-    fn glyph_width(&self, gid: u16) -> f32 {
+    pub(crate) fn glyph_width(&self, gid: u16) -> f32 {
         let last = self.widths.last().filter(|_| gid < self.count);
         self.widths
             .get(usize::from(gid))
@@ -913,7 +1030,7 @@ fn post(data: &[u8], at: usize, length: usize, count: u16) -> Option<HashMap<Str
 pub(crate) type ToGlyph = Option<Vec<u8>>;
 
 /// The glyph index for `cid`, if the map has it. An odd last byte is a number's high one.
-fn mapped(map: &ToGlyph, cid: i32) -> Option<u32> {
+pub(crate) fn mapped(map: &ToGlyph, cid: i32) -> Option<u32> {
     let cid = u32::try_from(cid).ok()?;
     let Some(bytes) = map else {
         return Some(cid);
@@ -1093,6 +1210,7 @@ mod tests {
             assert_eq!((program.cmaps(), program.has_cmap(platform, encoding)), (1, true));
             for (code, width) in codes {
                 assert_eq!(program.has(*code, None), *width != 0.0, "{platform} {code}");
+                assert_eq!(program.by_code(*code).is_some(), *width != 0.0, "{platform} {code}");
                 let expected = if *width == 0.0 { 100.0 } else { *width };
                 assert!(
                     (program.width(*code, None) - expected).abs() < 0.01,
@@ -1422,8 +1540,28 @@ mod tests {
             (&[30, 0x1B, 0xFF], false),
             (&[30, 0x1D], true),
         ] {
-            assert_eq!(reals_are_numbers(dict), good, "{dict:?}");
+            assert_eq!(first_numbers(dict).is_some(), good, "{dict:?}");
         }
+    }
+
+    #[test]
+    fn the_first_numbers_of_a_cff_dict() {
+        // A FontMatrix of 0.00049, 0; then one operator for each other form of a number, and one without any.
+        let dict = [
+            &[30, 0xA0, 0x00, 0x49, 0xFF, 139, 12, 7][..],
+            &[28, 0xFF, 0xFE, 1],
+            &[29, 0xFF, 0xFF, 0xFF, 0xFD, 2],
+            &[247, 1, 3, 251, 1, 4, 140, 5, 6],
+        ];
+        let found = [
+            (0x0C07, 0.000_49),
+            (1, -2.0),
+            (2, -3.0),
+            (3, 109.0),
+            (4, -109.0),
+            (5, 1.0),
+        ];
+        assert_eq!(first_numbers(&dict.concat()).unwrap(), found);
     }
 
     /// An INDEX of a CFF program.

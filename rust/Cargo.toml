@@ -18,13 +18,13 @@ required-features = ["cli"]
 
 [features]
 # The Python module proof_pdf._core, built by maturin.
-python = ["dep:pyo3", "dep:serde_json", "cli", "preview", "extract"]
+python = ["dep:pyo3", "dep:serde_json", "cli", "extract"]
 # The proof-pdf command line (src/cli.rs, src/bin/proof-pdf.rs).
 # What `extract` recovers (src/extract.rs), with images written as PNG and TIFF.
 extract = ["dep:hayro-jbig2", "dep:png", "dep:serde_json", "dep:tiff", "tiff/deflate"]
-# Page previews rendered by hayro (src/preview.rs).
+# Page previews rendered by hayro (src/preview.rs), which `repair` compares a file's look before and after with.
 preview = ["dep:hayro"]
-cli = ["dep:clap", "dep:globset", "dep:process-wrap", "dep:serde_json", "dep:tiff", "dep:toml"]
+cli = ["dep:clap", "dep:globset", "dep:process-wrap", "dep:serde_json", "dep:tiff", "dep:toml", "preview"]
 
 [dependencies]
 clap = { version = "4.6", features = ["derive", "env"], optional = true }
@@ -32,6 +32,7 @@ globset = { version = "0.4.22", optional = true }
 hayro = { version = "0.9.0", optional = true }
 hayro-ccitt = "0.5.0"
 hayro-cmap = "0.1.1"
+hayro-font = "0.5.0"
 hayro-jbig2 = { version = "0.4.0", optional = true }
 hayro-jpeg2000 = { version = "0.5.0", default-features = false, features = ["std"] }
 lcms2 = { version = "6.3.0", features = ["static"] }

@@ -5,6 +5,7 @@
 //! whatever lies outside the `CropBox`. The guides are the page's own `TrimBox` and `BleedBox` (and a safe area inset from the
 //! trim), drawn from a small PDF of rectangles and labels rendered over the page, so they turn with a rotated page.
 
+use std::cell::LazyCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use hayro::hayro_interpret::InterpreterSettings;
@@ -42,18 +43,22 @@ pub enum RenderError {
     Size(String),
 }
 
-/// Each page of the PDF `bytes` as a PNG at `dpi`, with `guides` drawn when given.
-///
-/// # Errors
-/// When `hayro` cannot read the file, or a page at `dpi` would be empty or too large to render.
-pub fn render(bytes: &[u8], dpi: f64, guides: Option<Guides>) -> Result<Vec<Vec<u8>>, RenderError> {
-    let pdf = Pdf::new(bytes.to_vec()).map_err(|e| {
+fn open(bytes: &[u8]) -> Result<Pdf, RenderError> {
+    Pdf::new(bytes.to_vec()).map_err(|e| {
         let why = match e {
             LoadPdfError::Decryption(_) => "its encryption cannot be opened",
             LoadPdfError::Invalid => "the renderer cannot read it",
         };
         RenderError::Unreadable(format!("the file cannot be rendered: {why}"))
-    })?;
+    })
+}
+
+/// Each page of the PDF `bytes` as a PNG at `dpi`, with `guides` drawn when given.
+///
+/// # Errors
+/// When `hayro` cannot read the file, or a page at `dpi` would be empty or too large to render.
+pub fn render(bytes: &[u8], dpi: f64, guides: Option<Guides>) -> Result<Vec<Vec<u8>>, RenderError> {
+    let pdf = open(bytes)?;
     let cache = RenderCache::new();
     let mut out = Vec::new();
     for (index, page) in pdf.pages().iter().enumerate() {
@@ -68,6 +73,50 @@ pub fn render(bytes: &[u8], dpi: f64, guides: Option<Guides>) -> Result<Vec<Vec<
         out.push(png);
     }
     Ok(out)
+}
+
+/// How much of each page looks different in two PDFs that should look the same: the share of its pixels at `dpi` that
+/// differ clearly, all of a page `after` does not have, and `None` for a page that cannot be rendered in both. Where a
+/// page of `before` alone is blank, `hayro` may have failed to read it, and its page in `plain` stands in: the same file
+/// written cleanly, with nothing changed.
+///
+/// # Errors
+/// When `hayro` cannot read one of the files.
+pub(crate) fn compare(
+    before: &[u8],
+    after: &[u8],
+    dpi: f64,
+    plain: impl Fn() -> Option<Vec<u8>>,
+) -> Result<Vec<Option<f64>>, RenderError> {
+    let (before, after) = (open(before)?, open(after)?);
+    let plain = LazyCell::new(|| plain().and_then(|bytes| open(&bytes).ok()));
+    let caches = (RenderCache::new(), RenderCache::new(), RenderCache::new());
+    let blank = |page: &Pixmap| page.data().windows(2).all(|two| two.first() == two.last());
+    let count = before.pages().len().max(after.pages().len());
+    let shares = (0..count).map(|index| {
+        let old = before.pages().get(index);
+        let Some(new) = after.pages().get(index) else {
+            return Some(1.0);
+        };
+        let old = guarded(index + 1, || paint(old?, &caches.0, dpi, None)).ok().flatten();
+        let new = guarded(index + 1, || paint(new, &caches.1, dpi, None)).ok().flatten();
+        let (mut old, new) = old.zip(new)?;
+        if blank(&old) && old.data() != new.data() {
+            let page = plain.as_ref().and_then(|file| file.pages().get(index));
+            let drawn = page.map(|page| guarded(index + 1, || paint(page, &caches.2, dpi, None)));
+            old = drawn.and_then(|drawn| drawn.ok().flatten()).unwrap_or(old);
+        }
+        if (old.width(), old.height()) != (new.width(), new.height()) {
+            return Some(1.0);
+        }
+        // More than antialiasing or the rounding of a colour conversion makes.
+        let far = |(a, b): (u8, u8)| a.abs_diff(b) > 48;
+        let pairs = old.data().iter().zip(new.data());
+        let differ = pairs.filter(|(a, b)| [(a.r, b.r), (a.g, b.g), (a.b, b.b)].into_iter().any(far));
+        #[expect(clippy::cast_precision_loss, reason = "a page has far fewer pixels")]
+        Some(differ.count() as f64 / old.data().len() as f64)
+    });
+    Ok(shares.collect())
 }
 
 /// Run `render` for page `number`, turning a panic inside `hayro` into an error, so that nothing panics into the
@@ -86,6 +135,11 @@ fn guarded<T>(number: usize, render: impl FnOnce() -> T) -> Result<T, RenderErro
 /// `page` as a PNG at `dpi` on white, with `guides`; `None` when it would be empty or too large for a pixmap, the one
 /// case in which encoding a PNG into memory fails too.
 fn render_page<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, dpi: f64, guides: Option<Guides>) -> Option<Vec<u8>> {
+    paint(page, cache, dpi, guides)?.into_png().ok()
+}
+
+/// `page` as [`render_page`] encodes it.
+fn paint<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, dpi: f64, guides: Option<Guides>) -> Option<Pixmap> {
     let scale = dpi / PT_PER_IN;
     let media = page.media_box();
     let (width, height) = match page.rotation() {
@@ -121,7 +175,7 @@ fn render_page<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, dpi: f64, guides
             ..Default::default()
         },
     );
-    pixmap.into_png().ok()
+    Some(pixmap)
 }
 
 /// Page space to pixels, y downwards: the `MediaBox` at `scale` pixels a point, turned clockwise by the page's rotation.

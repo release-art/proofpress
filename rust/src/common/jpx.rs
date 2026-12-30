@@ -89,6 +89,11 @@ struct Siz {
     depths: Vec<u8>,
 }
 
+/// The width and height of a codestream that is in no file format, and the bit depth of each of its channels.
+pub(crate) fn bare(data: &[u8]) -> Option<((u32, u32), Vec<u8>)> {
+    siz(data).map(|siz| (siz.size, siz.depths))
+}
+
 fn siz(codestream: &[u8]) -> Option<Siz> {
     if codestream.get(..4)? != [0xFF, 0x4F, 0xFF, 0x51] {
         return None;
@@ -256,17 +261,37 @@ pub(crate) fn read(data: &[u8]) -> Option<Jpx> {
     Some(jpx)
 }
 
+/// A box of `kind`. One too long to say its length says that it is up to the end of the file.
+pub(crate) fn boxed(kind: [u8; 4], content: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(content.len() + 8).unwrap_or(0).to_be_bytes();
+    [&length, &kind, content].concat()
+}
+
+/// `data` with the first of its colour specifications alone; `None` when it has no more than one.
+pub(crate) fn one_colour(data: &[u8]) -> Option<Vec<u8>> {
+    let (top, _) = boxes(data);
+    let mut dropped = false;
+    let mut kept = |(kind, content): Box<'_>, met: &mut bool| {
+        let again = kind == *b"colr" && std::mem::replace(met, true);
+        dropped |= again;
+        (!again).then(|| boxed(kind, content))
+    };
+    let mut out = Vec::new();
+    for (kind, content) in top {
+        if kind == *b"jp2h" {
+            let mut met = false;
+            let inner = boxes(content).0.into_iter().filter_map(|b| kept(b, &mut met));
+            out.extend(boxed(kind, &inner.collect::<Vec<_>>().concat()));
+        } else {
+            out.extend(boxed(kind, content));
+        }
+    }
+    dropped.then_some(out)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-
-    /// A box of `kind` holding `content`.
-    pub(crate) fn boxed(kind: [u8; 4], content: &[u8]) -> Vec<u8> {
-        let mut out = u32::try_from(content.len() + 8).unwrap().to_be_bytes().to_vec();
-        out.extend(kind);
-        out.extend(content);
-        out
-    }
 
     /// A codestream's SOC and SIZ, 1 by 1 pixels, for `depths` (bits per channel).
     pub(crate) fn codestream(depths: &[u8]) -> Vec<u8> {
@@ -304,6 +329,16 @@ pub(crate) mod tests {
         let mut body = vec![1, 0, 1];
         body.extend(enumerated.to_be_bytes());
         boxed(*b"colr", &body)
+    }
+
+    #[test]
+    fn the_first_colour_specification_is_kept() {
+        let depths = [8, 8, 8];
+        let twice = file(&[ihdr(3, 7), colr(16), colr(17)], &depths);
+        let once = file(&[ihdr(3, 7), colr(16)], &depths);
+        assert_eq!(one_colour(&twice), Some(once.clone()));
+        assert_eq!(one_colour(&once), None);
+        assert_eq!(one_colour(b""), None);
     }
 
     #[test]

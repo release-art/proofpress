@@ -1,0 +1,1660 @@
+{
+  "action-3d": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.5.1 an action of type GoTo3DView, which PDF/A forbids, is removed x1"
+  ],
+  "action-catalog": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.5.2 the document's additional actions are removed x1"
+  ],
+  "action-launch": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.5.1 an action of type Launch, which PDF/A forbids, is removed x1"
+  ],
+  "action-loop": [],
+  "action-named": [],
+  "action-named-other": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.5.1 an action of type Named, which PDF/A forbids, is removed x1"
+  ],
+  "action-next": [
+    "refused: PDF/A-2b 6.5.1-1: The Launch, Sound, Movie, ResetForm, ImportData, Hide, SetOCGState, Rendition, Trans, GoTo3DView and JavaScript actions shall not be permitted. Additionally, the deprecated set-state and no-op actions shall not be permitted -- Unknown or not permitted Action type Hide"
+  ],
+  "action-none": [
+    "refused: PDF/A-2b 6.5.1-1: The Launch, Sound, Movie, ResetForm, ImportData, Hide, SetOCGState, Rendition, Trans, GoTo3DView and JavaScript actions shall not be permitted. Additionally, the deprecated set-state and no-op actions shall not be permitted -- Unknown or not permitted Action type null"
+  ],
+  "action-page": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.5.2 a page's additional actions are removed x1"
+  ],
+  "annot-3d-array": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.3.1 an annotation of type 3D, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-3d-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.1 an annotation of type 3D, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-3d-none": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.1 an annotation of type 3D, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-3d-number": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.1 an annotation of type 3D, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-3d-one": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.3.1 an annotation of type 3D, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-3d-page": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.1 an annotation of type 3D, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-action": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.4.1 a button's action is given to a link over it x1"
+  ],
+  "annot-actions": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.4.1 a form field's additional actions, such as checks and sums, are removed x1"
+  ],
+  "annot-bare": [
+    "refused: an annotation of type Text has no appearance, so what it looks like is not known"
+  ],
+  "annot-bare-empty": [],
+  "annot-blended": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "annot-button": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "annot-button-none": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.3.3 an annotation without an appearance gets one, as readers draw it x1"
+  ],
+  "annot-button-one": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.3 an annotation's appearance is put in the form its kind asks for x1"
+  ],
+  "annot-field-bare": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.3.3 an annotation without an appearance gets one, as readers draw it x1"
+  ],
+  "annot-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "annot-hidden": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.2 a hidden Text annotation, which PDF/A would have shown, is taken off its page x1"
+  ],
+  "annot-link": [],
+  "annot-movie": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.1 an annotation of type Movie, which PDF/A forbids, keeps only its picture, as a Stamp x1"
+  ],
+  "annot-no-flags": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.2 an annotation is set to print with its page x1"
+  ],
+  "annot-opacity": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "annot-popup": [],
+  "annot-states": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.3 how an annotation looks while it is pointed at or pressed is removed x2"
+  ],
+  "annot-states-of-text": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.3.3 an annotation's appearance is put in the form its kind asks for x1"
+  ],
+  "annot-unblended": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "appearance-colour": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "appearance-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "appearance-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 a content is given the resources it took from its page x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "appearance-nothing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1"
+  ],
+  "appearance-own": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "bad-content": [],
+  "blend-odd": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "blend-one": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "blend-two": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "borrowed-space": [
+    "refused: PDF/A-2b 6.1.6-1: Hexadecimal strings shall contain an even number of non-white-space characters -- A hexadecimal string contains odd number (1) of non-white-space characters"
+  ],
+  "box-references": [
+    "refused: PDF/A-2b 6.1.13-11: The size of any of the page boundaries described in ISO 32000-1:2008, 14.11.2 shall not be less than 3 units in either direction, nor shall it be greater than 14 400 units in either direction -- One of the page boundaries is out of range (valid range: 3 - 14400, height = 0, width = 0)"
+  ],
+  "boxes": [
+    "refused: PDF/A-2b 6.1.13-11: The size of any of the page boundaries described in ISO 32000-1:2008, 14.11.2 shall not be less than 3 units in either direction, nor shall it be greater than 14 400 units in either direction -- One of the page boundaries is out of range (valid range: 3 - 14400, height = 0, width = 9)"
+  ],
+  "catalog": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.10 a page's presentation steps are removed x1",
+    "6.10 the alternate presentations are removed x1",
+    "6.11 the catalog's /Requirements is removed x1",
+    "6.4.2 the catalog's /NeedsRendering is removed x1",
+    "6.4.3 what the file says of its signatures is removed with them x1",
+    "6.5.2 a page's additional actions are removed x1",
+    "6.5.2 the document's additional actions are removed x1"
+  ],
+  "catalog-2.0": [],
+  "cff-real-empty": [
+    "refused: the font ABCDEF+Proof, for text with “AB”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "cff-real-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "decode-parameters": [
+    "refused: the data of stream 6 cannot be read",
+    "refused: the data of stream 9 cannot be read"
+  ],
+  "decode-parameters-shared": [
+    "refused: the data of stream 6 cannot be read",
+    "refused: the data of stream 7 cannot be read",
+    "refused: the data of stream 8 cannot be read"
+  ],
+  "defaults-cal": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "defaults-odd": [
+    "refused: PDF/A-2b 6.2.4.3-3: DeviceCMYK shall only be used if a device independent DefaultCMYK colour space has been set or if a DeviceN-based DefaultCMYK colour space has been set when the DeviceCMYK colour space is used or the file has a PDF/A OutputIntent that contains a CMYK destination profile -- DeviceCMYK colour space is used without CMYK output intent profile (hint: the file has no PDF/A output intent for this colour space; declare one with an ICC profile, or avoid device colour operators)"
+  ],
+  "defaults-unreadable": [
+    "refused: PDF/A-2b 6.2.4.2-1: The profile that forms the stream of an ICCBased colour space shall conform to ICC.1:1998-09, ICC.1:2001-12, ICC.1:2003-09 or ISO 15076-1 -- The embedded ICC profile (Device Class = gin=, color space = \"ï»¿, version = 116.2) is either invalid or does not satisfy PDF 1.7 requirements"
+  ],
+  "device-cmyk": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.3 sRGB is given to colours in DeviceRGB by a default colour space x1"
+  ],
+  "device-defaults": [],
+  "device-gray": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.4.3 sRGB is given to colours in DeviceRGB by a default colour space x1"
+  ],
+  "device-inherited": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "device-none": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "device-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "embedded-invalid": [
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "embedded-marked": [
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "embedded-nested": [
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "embedded-other": [
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "embedded-untyped": [
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "embedded-valid": [
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "empty-id": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "empty-stream": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "empty-stream-cr": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "empty-stream-crlf": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "file-specifications": [
+    "refused: PDF/A-2b 6.8-2: The file specification dictionary for an embedded file shall contain the F and UF keys -- The file specification dictionary for an embedded file does not contain either F or UF key (F = null, UF = x)",
+    "refused: a file is attached that is not PDF/A itself, which PDF/A-2 does not allow and PDF/A-3 does: --flavour 3b"
+  ],
+  "filters": [
+    "refused: stream 9 cannot be decoded, so it cannot be encoded as PDF/A asks"
+  ],
+  "filters-encrypted": [
+    "refused: the data of stream 4 cannot be read"
+  ],
+  "filters-identity": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "filters-identity-last": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "filters-short": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /AHx x2",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "filters-unknown": [
+    "refused: stream 4 cannot be decoded, so it cannot be encoded as PDF/A asks",
+    "refused: stream 5 cannot be decoded, so it cannot be encoded as PDF/A asks"
+  ],
+  "filters-unknown-first": [
+    "refused: stream 4 cannot be decoded, so it cannot be encoded as PDF/A asks",
+    "refused: stream 5 cannot be decoded, so it cannot be encoded as PDF/A asks"
+  ],
+  "filters-unknown-identity": [
+    "refused: stream 4 cannot be decoded, so it cannot be encoded as PDF/A asks",
+    "refused: stream 5 cannot be decoded, so it cannot be encoded as PDF/A asks"
+  ],
+  "filters-unpaired": [
+    "refused: PDF/A-2b 6.2.2-1: Content streams shall not contain any operators not defined in ISO 32000-1 even if such operators are bracketed by the BX/EX compatibility operators -- A content stream contains operator foo not defined in ISO 32000-1",
+    "refused: PDF/A-2b 6.2.4.3-2: DeviceRGB shall only be used if a device independent DefaultRGB colour space has been set when the DeviceRGB colour space is used, or if the file has a PDF/A OutputIntent that contains an RGB destination profile -- DeviceRGB colour space is used without RGB output intent profile (hint: the file has no PDF/A output intent for this colour space; declare one with an ICC profile, or avoid device colour operators)"
+  ],
+  "flate-block-first": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-block-kept": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-block-lost": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-cut-first": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-cut-kept": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-cut-lost": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-sum-first": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-sum-kept": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "flate-sum-lost": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-bare": [
+    "refused: the font Mine, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "font-composite-cidset": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-cidset-empty": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-cidset-long": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.2 the list of a font's glyphs (/CIDSet), which need not be there and is wrong, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-cmap": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-cmap-large": [
+    "refused: PDF/A-2b 6.1.13-10: A conforming file shall not contain a CID value greater than 65535 -- Value of a CID (65536) exceeded 65,535"
+  ],
+  "font-composite-cmap-mode": [
+    "refused: PDF/A-2b 6.2.11.3.3-2: For those CMaps that are embedded, the integer value of the WMode entry in the CMap dictionary shall be identical to the WMode value in the embedded CMap stream -- WMode entry (value 0) in the embedded CMap and in the CMap dictionary (value 1) are not identical"
+  ],
+  "font-composite-cmap-uses": [
+    "refused: PDF/A-2b 6.2.11.3.3-3: A CMap shall not reference any other CMap except those listed in ISO 32000-1:2008, 9.7.5.2, Table 118 -- A CMap references another non-standard CMap Other"
+  ],
+  "font-composite-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-japanese": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-korean": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.3.1 a font gets the character collection its CMap is for x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-made-up": [
+    "refused: PDF/A-2b 6.2.11.3.1-1: For any given composite (Type 0) font within a conforming file, the CIDSystemInfo entry in its CIDFont dictionary and its Encoding dictionary shall have the following relationship: - If the Encoding key in the Type 0 font dictionary is Identity-H or Identity-V, any values of Registry, Ordering, and Supplement may be used in the CIDSystemInfo entry of the CIDFont. - Otherwise, the corresponding Registry and Ordering strings in both CIDSystemInfo dictionaries shall be identical, and the value of the Supplement key in the CIDSystemInfo dictionary of the CIDFont shall be less than or equal to the Supplement key in the CIDSystemInfo dictionary of the CMap -- CIDSystemInfo entries the CIDFont and CMap dictionaries of a Type 0 font are not compatible (CIDSystemInfo Ordering = Identity, CMap Ordering = null, CIDSystemInfo Registry = Adobe, CMap Registry = null, CIDSystemInfo Supplement = 0, CMap Supplement = 0)",
+    "refused: PDF/A-2b 6.2.11.3.3-1: All CMaps used within a PDF/A-2 file, except those listed in ISO 32000-1:2008, 9.7.5.2, Table 118, shall be embedded in that file as described in ISO 32000-1:2008, 9.7.5 -- A non-standard CMap Made-Up is not embedded"
+  ],
+  "font-composite-map": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-missing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-no-map": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.3.2 a font says that its CIDs are glyph indices, as readers assume x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-odd": [
+    "refused: the font ABCDEF+Proof is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "font-composite-text-base-range": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-text-base-single": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-text-stray-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-text-stray-string": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-text-used-range": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-composite-text-used-single": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-form": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 a content is given the resources it took from its page x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-name-letters": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-name-letters-unused": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-nameless": [
+    "refused: the font Unnamed, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "font-no-descendant": [
+    "refused: the font Mine is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "font-standard": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 the font Helvetica, which is not in the file, is replaced: by the one built in for Helvetica x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-damaged": [
+    "refused: the font ABCDEF+Proof, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "font-truetype-differences": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-mac": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-missing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-missing-invisible": [],
+  "font-truetype-modes": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-no-encoding": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-no-widths": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.2 a font without widths for all of its codes gets them x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-notdef": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-symbol-as-text": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-symbolic": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-symbolic-cmaps": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-symbolic-encoding": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-truetype-widths": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.5 a font program's glyph widths are made those its font states, which the text is set with x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-type1-cff": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-type1-cff-unnamed": [
+    "refused: the font ABCDEF+Proof, for text with “AB”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "font-type1-charset": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.2 the list of a font's glyphs (/CharSet), which need not be there and is wrong, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-type1-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-type1-madeup": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-type1-no-charset": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-type1-otf": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-element": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-explained": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-mark": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-no-element": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-private": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-text": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unicode-zero": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "font-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "form-actions": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.4.1 a form field's additional actions, such as checks and sums, are removed x1",
+    "6.4.3 what the file says of its signatures is removed with them x1"
+  ],
+  "form-appearances": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.4.1 readers are no longer asked to draw the form's fields anew x1",
+    "6.4.3 what the file says of its signatures is removed with them x1"
+  ],
+  "form-digest": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.4.3 a digital signature, which holds only for the file it was made on, is removed; what it looks like stays x1",
+    "6.4.3 what the file says of its signatures is removed with them x1"
+  ],
+  "form-good": [],
+  "form-signature": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.4.3 a digital signature, which holds only for the file it was made on, is removed; what it looks like stays x1",
+    "6.4.3 what the file says of its signatures is removed with them x1"
+  ],
+  "form-unsigned": [],
+  "form-xfa": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.4.2 the form's XFA copy is removed; its fields stay x1",
+    "6.4.3 what the file says of its signatures is removed with them x1"
+  ],
+  "good": [],
+  "group-calgray": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-calrgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-cmyk": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.4.3 a transparency group blends in sRGB, no longer in DeviceCMYK; give a profile with --cmyk-profile to keep it in CMYK x2"
+  ],
+  "group-devicen": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.4.4 the ink X is described on its own x2",
+    "6.2.4.4 the ink Y is described on its own x2"
+  ],
+  "group-gray": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-icc": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-icc-gray": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-icc-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-indexed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-lab": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "group-separation": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "halftone-shared": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.5 a halftone PDF/A does not allow is removed x1"
+  ],
+  "header": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "header-2.0": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "header-short": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "id-mixed": [],
+  "id-odd": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "images": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink X is described on its own x1",
+    "6.2.8 an image's /Alternates is removed x1",
+    "6.2.8 an image's /Interpolate is removed x1"
+  ],
+  "info": [],
+  "info-alone": [],
+  "info-authors": [],
+  "info-changed": [],
+  "info-different": [],
+  "info-kept": [],
+  "info-pieces": [],
+  "info-same": [],
+  "inherited": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 a content is given the resources it took from its page x3",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "inline-base": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "inline-default": [],
+  "inline-images": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.8 an inline image's interpolation or unknown rendering intent is removed x2"
+  ],
+  "inline-spaces": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "inside-cmyk-icc": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.4.3 a transparency group blends in sRGB, no longer in DeviceCMYK; give a profile with --cmyk-profile to keep it in CMYK x1"
+  ],
+  "inside-gray-calgray": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "inside-gray-icc": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "inside-gray-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "inside-icc-bare": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "inside-icc-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "inside-none": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.4.3 a transparency group blends in sRGB, no longer in DeviceCMYK; give a profile with --cmyk-profile to keep it in CMYK x1"
+  ],
+  "inside-nonsense": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "intents-bad": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-clr": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-clr1": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-gone": [],
+  "intents-luv": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-odd": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-page": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "intents-ref": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.3 an output intent's reference to a profile outside the file is removed x1"
+  ],
+  "intents-short": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-two": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 an output intent whose profile is not allowed, or is another than the first one's, is removed x1"
+  ],
+  "intents-v4": [],
+  "jpx-behind-hex": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.8.3 JPEG 2000 data is stored without another filter, which validators do not look behind x1"
+  ],
+  "jpx-best": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.8.3 an image says which of its colour spaces counts x1"
+  ],
+  "jpx-ciecam": [
+    "refused: PDF/A-2b 6.2.8.3-4: JPEG2000 enumerated colour space 19 (CIEJab) shall not be used -- JPEG2000 image uses enumerated colour space 19 (CIEJab), which is not allowed in PDF/A",
+    "refused: PDF/A-2b 6.2.8.3-5: The bit-depth of the JPEG2000 data shall have a value in the range 1 to 38. All colour channels in the JPEG2000 data shall have the same bit-depth -- JPEG2000 image has different bit-depth parameters in 'bpcc' box, or bit depth is out of range ('bpcc' box present = true, bit depth = 39)"
+  ],
+  "jpx-cmyk": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.8.3 an image says which of its colour spaces counts x1"
+  ],
+  "jpx-extra": [
+    "refused: PDF/A-2b 6.2.8.3-1: The number of colour channels in the JPEG2000 data shall be 1, 3 or 4 -- JPEG2000 image has 0 colour channels that is neither 1, 3 or 4",
+    "refused: PDF/A-2b 6.2.8.3-5: The bit-depth of the JPEG2000 data shall have a value in the range 1 to 38. All colour channels in the JPEG2000 data shall have the same bit-depth -- JPEG2000 image has different bit-depth parameters in 'bpcc' box, or bit depth is out of range ('bpcc' box present = false, bit depth = 0)"
+  ],
+  "jpx-grey": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc-clr1": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc-cmyk": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc-grey": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc-odd": [
+    "refused: PDF/A-2b 6.2.4.2-1: The profile that forms the stream of an ICCBased colour space shall conform to ICC.1:1998-09, ICC.1:2001-12, ICC.1:2003-09 or ISO 15076-1 -- The embedded ICC profile (Device Class = mntr, color space = 2CLR, version = 2.4) is either invalid or does not satisfy PDF 1.7 requirements",
+    "refused: PDF/A-2b 6.2.8.3-1: The number of colour channels in the JPEG2000 data shall be 1, 3 or 4 -- JPEG2000 image has 2 colour channels that is neither 1, 3 or 4"
+  ],
+  "jpx-icc-odd-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc-short": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-icc-unknown": [
+    "refused: PDF/A-2b 6.2.4.2-1: The profile that forms the stream of an ICCBased colour space shall conform to ICC.1:1998-09, ICC.1:2001-12, ICC.1:2003-09 or ISO 15076-1 -- The embedded ICC profile (Device Class = mntr, color space = XYZ , version = 2.4) is either invalid or does not satisfy PDF 1.7 requirements"
+  ],
+  "jpx-junk": [
+    "refused: PDF/A-2b 6.2.8.3-1: The number of colour channels in the JPEG2000 data shall be 1, 3 or 4 -- JPEG2000 image has 0 colour channels that is neither 1, 3 or 4",
+    "refused: PDF/A-2b 6.2.8.3-2: If the number of colour space specifications in the JPEG2000 data is greater than 1, there shall be exactly one colour space specification that has the value 0x01 in the APPROX field -- The JPEG2000 image contains 0 colour specifications with the best colour fidelity (value 0x01 in the APPROX field)",
+    "refused: PDF/A-2b 6.2.8.3-3: The value of the METH entry in its 'colr' box shall be 0x01, 0x02 or 0x03. A conforming reader shall use only that colour space and shall ignore all other colour space specifications -- Invalid JPEG2000 image: the value of the METH entry (0) in its 'colr' box is different from 0x01, 0x02 or 0x03",
+    "refused: PDF/A-2b 6.2.8.3-5: The bit-depth of the JPEG2000 data shall have a value in the range 1 to 38. All colour channels in the JPEG2000 data shall have the same bit-depth -- JPEG2000 image has different bit-depth parameters in 'bpcc' box, or bit depth is out of range ('bpcc' box present = false, bit depth = 0)"
+  ],
+  "jpx-lab": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-none": [
+    "refused: PDF/A-2b 6.2.8.3-2: If the number of colour space specifications in the JPEG2000 data is greater than 1, there shall be exactly one colour space specification that has the value 0x01 in the APPROX field -- The JPEG2000 image contains 0 colour specifications with the best colour fidelity (value 0x01 in the APPROX field)",
+    "refused: PDF/A-2b 6.2.8.3-3: The value of the METH entry in its 'colr' box shall be 0x01, 0x02 or 0x03. A conforming reader shall use only that colour space and shall ignore all other colour space specifications -- Invalid JPEG2000 image: the value of the METH entry (0) in its 'colr' box is different from 0x01, 0x02 or 0x03"
+  ],
+  "jpx-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-short": [
+    "refused: PDF/A-2b 6.2.8.3-2: If the number of colour space specifications in the JPEG2000 data is greater than 1, there shall be exactly one colour space specification that has the value 0x01 in the APPROX field -- The JPEG2000 image contains 0 colour specifications with the best colour fidelity (value 0x01 in the APPROX field)",
+    "refused: PDF/A-2b 6.2.8.3-3: The value of the METH entry in its 'colr' box shall be 0x01, 0x02 or 0x03. A conforming reader shall use only that colour space and shall ignore all other colour space specifications -- Invalid JPEG2000 image: the value of the METH entry (0) in its 'colr' box is different from 0x01, 0x02 or 0x03"
+  ],
+  "jpx-two": [
+    "refused: PDF/A-2b 6.2.8.3-1: The number of colour channels in the JPEG2000 data shall be 1, 3 or 4 -- JPEG2000 image has 2 colour channels that is neither 1, 3 or 4"
+  ],
+  "jpx-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "jpx-vendor": [
+    "refused: PDF/A-2b 6.2.8.3-3: The value of the METH entry in its 'colr' box shall be 0x01, 0x02 or 0x03. A conforming reader shall use only that colour space and shall ignore all other colour space specifications -- Invalid JPEG2000 image: the value of the METH entry (4) in its 'colr' box is different from 0x01, 0x02 or 0x03"
+  ],
+  "lang-properties": [],
+  "layers": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.9 a layer configuration gets a name of its own x3",
+    "6.9 layers are no longer switched by viewing, printing or exporting x1",
+    "6.9 layers missing from the list readers show are added to it x1"
+  ],
+  "layers-good": [],
+  "linearised-bare": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "linearised-different": [],
+  "linearised-hole": [],
+  "linearised-same": [],
+  "lzw": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "lzw-beyond": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7 a damaged stream keeps only what readers can read of it x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "lzw-broken": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7 a damaged stream keeps only what readers can read of it x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "lzw-more": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "lzw-past": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "lzw-past-more": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "metadata-filter": [],
+  "metadata-filters": [],
+  "names": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "nested-resources": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 a content is given the resources it took from its page x3",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "no-id": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "no-metadata": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b x1"
+  ],
+  "object-spacing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "object-spacing-endobj": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "object-spacing-generation": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "object-spacing-header": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "object-spacing-null": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "objects": [
+    "refused: PDF/A-2b 6.1.13-3: A conforming file shall not contain any string longer than 32767 bytes -- String length (32768) exceeded 32767",
+    "refused: PDF/A-2b 6.1.13-4: A conforming file shall not contain any name longer than 127 bytes -- Name length (128) exceeded 127"
+  ],
+  "odd-array": [],
+  "odd-bracket": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "odd-closing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x2",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "odd-comment": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator is set apart from the comment right after it x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "odd-digits": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "odd-entry": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "odd-entry-gone": [],
+  "odd-inline": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "odd-inline-id": [],
+  "odd-operands": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "odd-operands-counted": [
+    "refused: PDF/A-2b 6.1.13-1: A conforming file shall not contain any integer greater than 2147483647. A conforming file shall not contain any integer less than -2147483648 -- Integer value 99999999999 out of range"
+  ],
+  "odd-reference": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "operators": [
+    "refused: PDF/A-2b 6.1.13-8: A conforming file shall not nest q/Q pairs by more than 28 nesting levels -- Depth of graphics state nesting of q/Q operators (29) exceeded 28"
+  ],
+  "outlines": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.5.1 an action of type Launch, which PDF/A forbids, is removed x1"
+  ],
+  "overprint-both": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.2 overprint mode 1, which PDF/A does not allow with a CMYK profile, is mode 0 x2"
+  ],
+  "overprint-fill": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.2 overprint mode 1, which PDF/A does not allow with a CMYK profile, is mode 0 x2"
+  ],
+  "overprint-off": [],
+  "overprint-stroke": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.2 overprint mode 1, which PDF/A does not allow with a CMYK profile, is mode 0 x2"
+  ],
+  "packet-bare": [],
+  "packet-bytes": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the metadata packet is written anew, in UTF-8 x1"
+  ],
+  "packet-encoding": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the metadata packet is written anew, in UTF-8 x1"
+  ],
+  "packet-no-rdf": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 metadata that cannot be read as XMP is replaced x1",
+    "6.6 the file is labelled PDF/A-2b x1"
+  ],
+  "packet-not-xml": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 metadata that cannot be read as XMP is replaced x1",
+    "6.6 the file is labelled PDF/A-2b x1"
+  ],
+  "packet-utf-16": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the metadata packet is written anew, in UTF-8 x1"
+  ],
+  "pattern-odd": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "pattern-under": [],
+  "patterns": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1"
+  ],
+  "renamed-form-empty": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "renamed-form-none": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "renamed-form-own": [],
+  "renamed-inherited": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 a content is given the resources it took from its page x1"
+  ],
+  "renamed-page": [],
+  "requirement": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.11 the catalog's /Requirements is removed x1"
+  ],
+  "requirement-odd": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.11 the catalog's /Requirements is removed x1"
+  ],
+  "space-gone": [],
+  "space-indexed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "space-indirect": [],
+  "space-null": [],
+  "space-number": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "space-short": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "space-string": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "space-type": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "space-type-real": [],
+  "spaces": [
+    "refused: the ink Spot is defined in ways that show different colours"
+  ],
+  "spaces-unused": [],
+  "states": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.10 a blend mode PDF does not have, which is as good as none, is Normal x2",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.5 a halftone PDF/A does not allow is removed x5",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "streams": [
+    "refused: stream 6 has its data in another file"
+  ],
+  "structure-bad-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1"
+  ],
+  "structure-empty-language": [],
+  "structure-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1"
+  ],
+  "structure-language": [],
+  "structure-loop": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1"
+  ],
+  "structure-lost": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1"
+  ],
+  "structure-none": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1"
+  ],
+  "structure-parents": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "structure-remapped": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x1"
+  ],
+  "structure-root": [],
+  "structure-types": [],
+  "tail-byte": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "tail-cr": [],
+  "tail-none": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "text-strings": [
+    "refused: PDF/A-2b 6.9-2: Each optional content configuration dictionary shall contain the Name key, whose value shall be unique amongst all optional content configuration dictionaries within the PDF/A-2 file -- Optional content configuration dictionary has duplicated name é",
+    "refused: PDF/A-2b 6.9-3: If an optional content configuration dictionary contains the Order key, the array which is the value of this Order key shall contain references to all OCGs in the conforming file -- Optional content group(s) \"\" not present in the Order entry of the optional content configuration dictionary"
+  ],
+  "tints-arrays": [],
+  "tints-gone-and-not": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-indexed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-keys": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-lab": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-missing": [
+    "refused: PDF/A-2b 6.2.4.4-2: All Separation arrays within a single PDF/A-2 file (including those in Colorants dictionaries) that have the same name shall have the same tintTransform and alternateSpace. In evaluating equivalence, the PDF objects shall be compared, rather than the computational result of the use of those PDF objects. Compression and whether or not an object is direct or indirect shall be ignored -- Several occurrences of a Separation colour space with the same name are not consistent"
+  ],
+  "tints-names": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.3 CGATS TR 001 (SWOP) is given to colours in DeviceCMYK by a default colour space x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-null-and-not": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-nulls": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "tints-same-stream": [
+    "refused: the ink Spot is defined in ways that show different colours"
+  ],
+  "tints-scalars": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-stitched": [
+    "refused: the ink Spot is defined in ways that show different colours"
+  ],
+  "tints-stream-and-not": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tints-types": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink Spot has one definition, the first there is x1"
+  ],
+  "tiny-real": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.13 a number out of PDF/A's range is brought into it x2"
+  ],
+  "transfer-functions": [
+    "refused: colours are changed by a transfer function (object 3), which PDF/A does not allow and removing would show"
+  ],
+  "transparent-ba": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.10 a blend mode PDF does not have, which is as good as none, is Normal x2",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-ba-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.10 a blend mode PDF does not have, which is as good as none, is Normal x2",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-bm": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-bm-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-ca": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-ca-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-ca-stroke": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-ca-stroke-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-deeper": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1",
+    "6.2.8 an image mask's /BitsPerComponent is removed x1",
+    "6.2.8 an image's /Alternates is removed x1",
+    "6.2.8 an image's /Interpolate is removed x1",
+    "6.2.8 an image's /OPI is removed x1",
+    "6.2.9 PostScript for printers, which nothing else shows, is removed x1",
+    "6.2.9 a form's /OPI is removed x1",
+    "6.2.9 a form's /PS is removed x1",
+    "6.2.9 a form's /Subtype2 is removed x1",
+    "6.2.9 a form's reference to another file, /Ref is removed x1"
+  ],
+  "transparent-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1",
+    "6.2.8 an image mask's /BitsPerComponent is removed x1",
+    "6.2.8 an image's /Alternates is removed x1",
+    "6.2.8 an image's /Interpolate is removed x1",
+    "6.2.8 an image's /OPI is removed x1",
+    "6.2.9 PostScript for printers, which nothing else shows, is removed x1",
+    "6.2.9 a form's /OPI is removed x1",
+    "6.2.9 a form's /PS is removed x1",
+    "6.2.9 a form's /Subtype2 is removed x1",
+    "6.2.9 a form's reference to another file, /Ref is removed x1"
+  ],
+  "transparent-knock": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1",
+    "6.2.8 an image mask's /BitsPerComponent is removed x1",
+    "6.2.8 an image's /Alternates is removed x1",
+    "6.2.8 an image's /Interpolate is removed x1",
+    "6.2.8 an image's /OPI is removed x1",
+    "6.2.9 PostScript for printers, which nothing else shows, is removed x1",
+    "6.2.9 a form's /OPI is removed x1",
+    "6.2.9 a form's /PS is removed x1",
+    "6.2.9 a form's /Subtype2 is removed x1",
+    "6.2.9 a form's reference to another file, /Ref is removed x1"
+  ],
+  "transparent-sm": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-sm-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1"
+  ],
+  "transparent-soft": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1",
+    "6.2.8 an image mask's /BitsPerComponent is removed x1",
+    "6.2.8 an image's /Alternates is removed x1",
+    "6.2.8 an image's /Interpolate is removed x1",
+    "6.2.8 an image's /OPI is removed x1",
+    "6.2.9 PostScript for printers, which nothing else shows, is removed x1",
+    "6.2.9 a form's /OPI is removed x1",
+    "6.2.9 a form's /PS is removed x1",
+    "6.2.9 a form's /Subtype2 is removed x1",
+    "6.2.9 a form's reference to another file, /Ref is removed x1"
+  ],
+  "type1-blank": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-blank-bar": [
+    "refused: the font ABCDEF+Proof, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "type1-count": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-divided": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-plain": [
+    "refused: the program embedded for the font ABCDEF+Proof cannot be edited, which it has to be"
+  ],
+  "type1-short": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-subroutine": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-wide": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type1-widthless": [
+    "refused: the program embedded for the font ABCDEF+Proof cannot be edited, which it has to be"
+  ],
+  "type3-bare": [
+    "refused: PDF/A-2b 6.2.2-2: A content stream that references other objects, such as images and fonts that are necessary to fully render or process the stream, shall have an explicitly associated Resources dictionary as described in ISO 32000-1:2008, 7.8.3 -- A content stream refers to resource(s) M not defined in an explicitly associated Resources dictionary",
+    "refused: PDF/A-2b 6.2.11.4.1-2: Embedded fonts shall define all glyphs referenced for rendering within the conforming file. A font referenced for use solely in rendering mode 3 is therefore not rendered and is thus exempt from the embedding requirement. In all cases for TrueType fonts that are to be rendered, character codes shall be able to be mapped to glyphs according to ISO 32000-1:2008, 9.6.6.4 without the use of a non-standard mapping chosen by the conforming processor -- Not all glyphs referenced for rendering are present in the embedded font program"
+  ],
+  "type3-coloured": [
+    "refused: PDF/A-2b 6.2.2-2: A content stream that references other objects, such as images and fonts that are necessary to fully render or process the stream, shall have an explicitly associated Resources dictionary as described in ISO 32000-1:2008, 7.8.3 -- A content stream refers to resource(s) M not defined in an explicitly associated Resources dictionary"
+  ],
+  "type3-invisible": [
+    "refused: PDF/A-2b 6.2.2-2: A content stream that references other objects, such as images and fonts that are necessary to fully render or process the stream, shall have an explicitly associated Resources dictionary as described in ISO 32000-1:2008, 7.8.3 -- A content stream refers to resource(s) M not defined in an explicitly associated Resources dictionary"
+  ],
+  "type3-plain": [
+    "refused: PDF/A-2b 6.2.2-2: A content stream that references other objects, such as images and fonts that are necessary to fully render or process the stream, shall have an explicitly associated Resources dictionary as described in ISO 32000-1:2008, 7.8.3 -- A content stream refers to resource(s) M not defined in an explicitly associated Resources dictionary"
+  ],
+  "type3-transparent": [
+    "refused: PDF/A-2b 6.2.2-2: A content stream that references other objects, such as images and fonts that are necessary to fully render or process the stream, shall have an explicitly associated Resources dictionary as described in ISO 32000-1:2008, 7.8.3 -- A content stream refers to resource(s) M not defined in an explicitly associated Resources dictionary"
+  ],
+  "type3-width-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "type3-width-infinite": [
+    "refused: PDF/A-2b 6.2.11.5-1: For every font embedded in a conforming file and used for rendering, the glyph width information in the font dictionary and in the embedded font program shall be consistent -- Glyph width 0 in the embedded font program is not consistent with the Widths entry of the font dictionary (value 600)"
+  ],
+  "unreadable-devicen": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1",
+    "6.2.4.4 the ink X is described on its own x1",
+    "6.2.4.4 the ink Y is described on its own x1"
+  ],
+  "unreadable-indexed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "unreadable-separation": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with sRGB x1"
+  ],
+  "updated": [],
+  "wrong-types": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.11 the catalog's /Requirements is removed x1",
+    "6.4.2 the catalog's /NeedsRendering is removed x1"
+  ],
+  "xmp-id-bad-revision": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-4b x1"
+  ],
+  "xmp-id-conformance": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-2x x1"
+  ],
+  "xmp-id-no-conformance": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-2 x1"
+  ],
+  "xmp-id-other-namespace": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 pdfaid:conformance, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfaid:part, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1"
+  ],
+  "xmp-id-part-1": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-1b x1"
+  ],
+  "xmp-id-part-3": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-3u x1"
+  ],
+  "xmp-id-part-4": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-4f x1"
+  ],
+  "xmp-id-part-5": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-5b x1"
+  ],
+  "xmp-id-part-a": [],
+  "xmp-id-prefix": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the metadata packet is written anew, in UTF-8 x1"
+  ],
+  "xmp-id-revision": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 the file is labelled PDF/A-2b and no longer PDF/A-4b x1"
+  ],
+  "xmp-properties-good": [],
+  "xmp-properties-types": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 dc:creator is written as the seq propername its schema makes it x1",
+    "6.6 dc:title is written as the lang alt its schema makes it x1",
+    "6.6 xmp:CreateDate is left out: it is no date, as its schema makes it x1"
+  ],
+  "xmp-properties-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 none:foo, which no schema defines, is declared in an extension schema x1",
+    "6.6 xmp:Foo, which no schema defines, is declared in an extension schema x1"
+  ],
+  "xmp-schema-category": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-extra": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-good": [],
+  "xmp-schema-no-extension-schemas": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-field-description": [],
+  "xmp-schema-no-field-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 my:foo is left out: it is no Thing, as its schema makes it x1"
+  ],
+  "xmp-schema-no-field-valuetype": [],
+  "xmp-schema-no-property-category": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-property-description": [],
+  "xmp-schema-no-property-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-property-valuetype": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 my:foo is left out: it is no , as its schema makes it x1"
+  ],
+  "xmp-schema-no-schema-namespaceuri": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-schema-prefix": [],
+  "xmp-schema-no-schema-property": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-schema-schema": [],
+  "xmp-schema-no-schema-valuetype": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-type-description": [],
+  "xmp-schema-no-type-field": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-no-type-namespaceuri": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 my:foo is left out: it is no Thing, as its schema makes it x1"
+  ],
+  "xmp-schema-no-type-prefix": [],
+  "xmp-schema-no-type-type": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-prefixes-extension": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-prefixes-field": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-prefixes-property": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-prefixes-schema": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-prefixes-type": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-type": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 extension schemas that break PDF/A's rules for them are left out x1",
+    "6.6 my:foo is left out: no schema defines it, and it is no plain value x1"
+  ],
+  "xmp-schema-value": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 my:foo is left out: it is no Thing, as its schema makes it x1"
+  ],
+  "xobjects": [
+    "refused: PDF/A-2b 6.2.8-4: If an Image dictionary contains the BitsPerComponent key, its value shall be 1, 2, 4, 8 or 16 -- The value of the BitsPerComponent key in the Image dictionary is 3",
+    "refused: PDF/A-2b 6.2.8-5: If an image mask dictionary contains the BitsPerComponent key, its value shall be 1 -- The value of the BitsPerComponent key in the image mask dictionary is 3"
+  ],
+  "xref-cr": [],
+  "xref-crlf": [],
+  "xref-eol": [],
+  "xref-space": [
+    "6.1 the file is written anew, without what nothing refers to x1"
+  ],
+  "xref-stream": []
+}

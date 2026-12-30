@@ -182,7 +182,8 @@ pub(crate) fn plan(o: &Verify) -> Result<Plan, Usage> {
     })
 }
 
-fn geometry(o: &Verify, trim: &str) -> Result<Geometry, Usage> {
+/// The width and height `--trim-mm` gives.
+pub(super) fn size(trim: &str) -> Result<(f64, f64), Usage> {
     let normal = trim.to_lowercase().replace('*', "x");
     let sizes: Vec<Option<f64>> = normal.split('x').map(|p| p.trim().parse().ok()).collect();
     let [Some(width), Some(height)] = sizes[..] else {
@@ -191,6 +192,11 @@ fn geometry(o: &Verify, trim: &str) -> Result<Geometry, Usage> {
     if width <= 0.0 || height <= 0.0 {
         return Err(Usage(format!("--trim-mm must be positive, got {trim:?}")));
     }
+    Ok((width, height))
+}
+
+fn geometry(o: &Verify, trim: &str) -> Result<Geometry, Usage> {
+    let (width, height) = size(trim)?;
     Ok(Geometry {
         trim_w_mm: width,
         trim_h_mm: height,
@@ -434,8 +440,7 @@ fn combined(name: &str, bytes: &[u8], plan: &Plan) -> Report {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::args::{Cli, Command};
-    use clap::Parser;
+    use crate::cli::tests::options;
 
     #[test]
     fn directories_are_walked_and_exemptions_match_at_any_level() {
@@ -464,7 +469,7 @@ mod tests {
             "--binding",
             "right",
         ];
-        let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
+        let o = options(&words).unwrap();
         let geometry = plan(&o).unwrap().settings.params.geometry.unwrap();
         assert_eq!((geometry.binding, geometry.trim_w_mm), (checks::Binding::Right, 100.0));
     }
@@ -472,8 +477,7 @@ mod tests {
     #[test]
     fn pdfa_is_built_in_unless_a_verapdf_is_named() {
         let tools = |more: &[&str]| {
-            let words = ["proof-pdf", "verify", "x.pdf", "--pdfa"].iter().chain(more);
-            let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
+            let o = options(&[&["proof-pdf", "verify", "x.pdf", "--pdfa"], more].concat()).unwrap();
             plan(&o).map(|p| p.tools)
         };
         let own = tools(&["--flavour", "3U"]).unwrap();

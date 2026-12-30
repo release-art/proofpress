@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
+proof-pdf can now make a PDF valid PDF/A or PDF/X-4, not only judge it. Of the 44,608 PDFs of our test base it made 40,967 valid
+PDF/A-2b, and 40,677 PDF/X-4 and PDF/A-2b when given a printing condition for those without one. It refuses the others with the
+reason. veraPDF passes every file it wrote as PDF/A-2b; PDF/X-4 itself only our own checks confirm
+([docs/benchmarks.md](docs/benchmarks.md#repair)).
+
+### Added
+
+- `proof-pdf repair FILE -o OUTPUT` writes a valid PDF/A-2b, or 3b with `--flavour 3b`, and lists every change with its clause; or
+  it writes nothing and says why. `FILE` is never written over, and `verify` still changes nothing.
+- It mends structure, metadata, colour, embedded fonts, annotations, forms and layers, and opens damaged files and encrypted ones
+  that need no password. Scripts, forbidden actions, hidden annotations and digital signatures are removed.
+- Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats that are not in the file get a stand-in of the same widths. Any other
+  missing font is refused by name, unless `--font FILE` gives it. `--cmyk-profile FILE` gives the profile for CMYK that names none.
+- `proof-pdf repair --pdfx x4` makes a PDF valid PDF/X-4 and PDF/A-2b in one file. CMYK values, spot colours and overprint stay as
+  they are, and RGB gets a profile.
+- Its printing condition comes from the file, or from `--cmyk-profile` with `--output-condition`; without either, or when they
+  disagree, the file is refused. `--trim-mm` gives the finished size of pages that state none.
+- With `--pdfx x4`, annotations and form fields that print become part of the page. Links and actions are removed, bookmarks stay,
+  and layers are fixed as they would print.
+- Every page is rendered before and after, and the pages that look different are listed.
+- `--json` gives the changes, the comparison and the reasons. The exit code is 0 for a file written, 1 for a refusal and 2 for a
+  file that cannot be read.
+
+### Fixed
+
+- `--pdfa`: a font name with a letter outside ASCII fails 6.1.8, as in veraPDF.
+- `--pdfa`: glyph widths in a CFF program with an odd number of units an em are worked out exactly (6.2.11.5). They could be
+  off by up to 0.04.
+- `--pdfa`: a colour space that leads back to itself through a resource name no longer makes a check run without end.
+- A middle dot or small tilde in `WinAnsiEncoding` or `MacRomanEncoding` is no longer reported missing from a Type 1 or CFF font that
+  has it (`x4.font.glyphs-present`).
+- A file with tens of thousands of objects that refer to one another is checked in seconds, not minutes.
+- A device colour space named by reference, or as the only item of an array, takes the default colour space, as a direct name does.
+- A Type 3 glyph called `FS` or `AF` is no longer taken for a file specification (`x4.filespec.embedded`), and a `/TR2` that names
+  `Default` by reference is allowed (`x4.extgstate.tr2-default`).
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
@@ -345,7 +383,8 @@ First release.
 - Weekly Docker image builds, with `:latest`, `:tl2025` and a `:<version>` tag per release. Each image records its
   commit, and `proof-pdf --version` shows it.
 
-[Unreleased]: https://github.com/release-art/proofpress/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/release-art/proofpress/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/release-art/proofpress/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/release-art/proofpress/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/release-art/proofpress/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/release-art/proofpress/compare/v0.3.8...v0.4.0

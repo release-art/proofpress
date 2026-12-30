@@ -115,6 +115,11 @@ fn registry_space(identifier: &str) -> Option<[u8; 4]> {
     Some(if at < RGB_FROM { *b"CMYK" } else { *b"RGB " })
 }
 
+/// The ICC registry's reference name that is `name`, but for small and capital letters.
+pub(crate) fn registered(name: &str) -> Option<&'static str> {
+    ICC_REGISTRY.into_iter().find(|n| n.eq_ignore_ascii_case(name))
+}
+
 /// The clauses of the older parts on the output intent (15930-1 6.3.2, -3 6.2.2, -4 and -6 6.2.2).
 pub(super) const OLDER_INTENT: [&str; 4] = ["6.3.2", "6.2.2", "6.2.2", "6.2.2"];
 
@@ -585,6 +590,12 @@ mod tests {
     use crate::document::test_pdf::classic;
     use crate::findings::Level;
     use crate::pipeline::Limits;
+
+    #[test]
+    fn a_name_of_the_registry_is_known_whatever_its_case() {
+        assert_eq!(registered("fogra39"), Some("FOGRA39"));
+        assert_eq!(registered("FOGRA 39"), None);
+    }
 
     const RUNS: [fn(&Document, &Settings) -> Vec<Finding>; 14] = [
         identifier_registered,

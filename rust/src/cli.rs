@@ -7,6 +7,7 @@
 mod args;
 pub(crate) mod config;
 mod output;
+mod repair;
 pub(crate) mod run;
 mod tools;
 
@@ -53,20 +54,29 @@ pub fn main(args: impl IntoIterator<Item = OsString>, out: &mut dyn Write, err: 
             return USAGE;
         }
     };
-    let Command::Verify(mut options) = cli.command;
+    let mut options = match cli.command {
+        Command::Verify(options) => options,
+        Command::Repair(options) => return finish(repair::run(&options, out), err),
+    };
     let configured = if cli.no_config {
         Ok(options.output.show_profile.then(String::new))
     } else {
         configure(&mut options, cli.config.as_deref(), cli.profile.as_deref())
     };
-    match configured.and_then(|shown| match shown {
+    let code = configured.and_then(|shown| match shown {
         // The settings are checked as `verify` would check them before they are shown.
         Some(table) => run::plan(&options).map(|_| {
             let _ = write!(out, "{table}");
             output::PASS
         }),
         None => verify(&options, out, colour),
-    }) {
+    });
+    finish(code, err)
+}
+
+/// The exit code, or that of a usage error, which `err` hears of.
+fn finish(code: Result<i32, Usage>, err: &mut dyn Write) -> i32 {
+    match code {
         Ok(code) => code,
         Err(Usage(message)) => {
             let _ = writeln!(err, "error: {message}");
@@ -135,7 +145,7 @@ fn verify(o: &Verify, out: &mut dyn Write, colour: bool) -> Result<i32, Usage> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/fixtures/pdfs");
@@ -144,8 +154,16 @@ mod tests {
         format!("{FIXTURES}/{name}.pdf")
     }
 
+    /// The options of `verify`, as `words` give them; none for another command.
+    pub(crate) fn options(words: &[&str]) -> Option<Box<Verify>> {
+        match Cli::try_parse_from(words).unwrap().command {
+            Command::Verify(options) => Some(options),
+            Command::Repair(_) => None,
+        }
+    }
+
     /// The exit code, standard output and standard error of `proof-pdf` with `args`.
-    fn cli(args: &[&str]) -> (i32, String, String) {
+    pub(crate) fn cli(args: &[&str]) -> (i32, String, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let words = std::iter::once("proof-pdf")
             .chain(args.iter().copied())
@@ -303,11 +321,9 @@ mod tests {
             "-j",
             "2",
         ];
-        let words = args
-            .iter()
-            .map(OsString::from)
-            .chain([OsString::from(fixture("x4-good"))]);
-        let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
+        let words = args.iter().copied().chain(["x4-good.pdf"]);
+        let o = options(&words.collect::<Vec<_>>()).unwrap();
+        assert!(options(&["proof-pdf", "repair", "a.pdf", "-o", "b.pdf"]).is_none());
         let plan = run::plan(&o).unwrap();
         assert_eq!(plan.pdfx, Some(crate::findings::Level::X5n));
         for id in [
@@ -540,7 +556,7 @@ mod tests {
             "--fonts",
             "--no-fonts",
         ];
-        let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
+        let o = options(&words).unwrap();
         assert_eq!(
             (o.inks.no_colour, o.layers.pdfa, o.lettering.no_fonts),
             (false, false, true)
@@ -553,7 +569,7 @@ mod tests {
             "--no-pdfa",
             "--missing-glyphs",
         ];
-        let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
+        let o = options(&words).unwrap();
         assert_eq!((o.layers.pdfa, o.lettering.no_missing_glyphs), (false, false));
     }
 

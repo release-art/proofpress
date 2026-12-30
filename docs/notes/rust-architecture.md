@@ -54,8 +54,8 @@ tier N ──► first-order observers ──► side channel
 - **First-order observers** see the raw events and report what they find. A tier's validators live here, not in its parser.
 - **The proxy** may mute an event. A mute removes what the event covers: a whole subtree if the event is one, or a single event such
   as `DictStart`. The proxy must keep the stream balanced, muting the matching `DictEnd` too; an imbalance seen downstream is a proxy
-  bug, reported as an internal finding. All fixing logic for a tier would live in its one proxy; the project validates and does
-  not repair, so no proxy mutes anything.
+  bug, reported as an internal finding. No proxy mutes anything today: `verify` does not
+  repair, and `repair` changes the document tier 5 holds instead ([Repair](#repair)).
 - **Second-order readers** see what the proxy passed on. The next tier is one of them.
 - **Tier 5's cache holds objects as they came out of the proxy,** so a mute holds on the second read.
 - **Events are borrowed, not copied,** and listeners are compiled in, chosen per profile.
@@ -173,7 +173,8 @@ lock-free `OnceLock` per slot. We need neither, because open already reads every
 - **The walk at open fills the object table,** on one thread and in a fixed order. A stream whose `/Length` points at itself, or two
   objects that need each other, are caught there by an ordinary "currently loading" set. A lazy `OnceLock` cache would deadlock or
   panic on the same input, since re-entering a `OnceLock` from its own initialiser is an error.
-- **After open the table is immutable:** a plain `Vec` indexed by object number, `Sync` with no locks.
+- **After open no reader changes the table,** so it is `Sync` with no locks. Only `repair` does, on a document of its own that
+  nothing else reads meanwhile (`&mut`); data it gives a stream is a buffer of its own.
 - **Decoded stream data is cached on first request,** up to a byte budget per document (256 MiB), behind a `Mutex` that is not held
   while decoding.
   Past the budget a stream is decoded afresh each time, so memory stays bounded. Derived data (typed views, page summaries) may
@@ -343,7 +344,8 @@ fonts helper, for glyph presence and width consistency.
   starts at the file and enters each object once. A kind's rules include its parents' (`PDWidgetAnnot` is a `PDAnnot`). A rule on
   something the model does not have is reported as not evaluated, never as passed.
 - **Layers:** `cos.rs` (bytes, objects, names, streams), `doc.rs` (catalog, output intents, layers), `graphics.rs` and `colour.rs`
-  (page content, resources, transparency), `fonts.rs` (fonts, their programs, glyphs), `xmp.rs` (metadata, extension schemas) and
+  (page content, resources, transparency), `fonts.rs` (fonts, their programs, glyphs), `xmp.rs` (metadata, extension schemas; writing
+  them anew for `repair`) and
   `interactive.rs` (annotations, forms, signatures, actions, structure, embedded files, which are judged the same way).
 - **It reads leniently.** The same parsers with `Limits::lenient` go on past damage where veraPDF does, and `content/loose.rs` reads
   page content its way. The PDF/X checks never see that reading.
@@ -352,6 +354,41 @@ fonts helper, for glyph presence and width consistency.
 
 **To take a new veraPDF:** replace the profiles, change its version in the Dockerfile and `docs/interpretations.md`, and run
 `bin/suites/pdfa.sh --record`. The tests then name each rule or property that changed.
+
+## Repair
+
+`rust/src/repair.rs` and the folder beside it make a PDF valid PDF/A-2b or 3b, and PDF/X-4 too if asked, or say why not. `verify` never calls them.
+
+```text
+bytes ──► open, or recover and open ──► streams ──► survey ──► mend ──► write anew ──► the PDF/A checks ──► file
+                                                                 └─► a reason to refuse            └─► a rule still fails: refuse
+```
+
+- **The checks decide.** A file goes out only if `pdfa::verify` finds nothing wrong with it, so a gap in a mender is a refusal, not a
+  bad file. A file that is valid already comes back byte for byte.
+- **The survey is the checks' own reading** (`pdfa::survey`, `pdfa::fonts_used`): which rules fail, which resources are borrowed, and for
+  each font the codes shown, their glyphs and widths. Menders do not read the document in a second way.
+- **`draft.rs` holds the document being changed.** A value is found by where it is (a `Spot`: object number and path), so a mender can
+  change what it has just read. Every change is noted with its clause of ISO 19005-2, and the notes are the report.
+- **One mender for each subject:** `structure`, `interactive`, `image`, `content`, `colour`, `fonts`, `metadata`. Each does nothing to a
+  file that keeps its rules.
+- **What would lose something is refused, not done:** a missing font without a stand-in of the same widths, a transfer function that
+  changes colours, a stream that cannot be read, a file that is attached and is not PDF/A.
+- **Font programs are edited, not subset or converted** (`fonts/cff.rs`, `type1.rs`, `truetype.rs`): widths, and glyphs that are missing.
+  Readers place the next glyph by the dictionary's widths, so the program's are the ones changed, and no line of text moves.
+- **`recover.rs` is for files that do not open:** it finds the objects by reading the file from its start, or deciphers one that needs no
+  password, and writes a plain file, which is then opened like any other.
+- **PDF/X-4 is on top of PDF/A** (`pdfx.rs`, `pdfx/paint.rs`; `Options::print`): the printing condition and `DeviceCMYK` before the
+  survey, as they give colours their meaning; what is only for a screen before `interactive`; painting annotations and the page boxes
+  after it. `colour` and `metadata` take a flag where PDF/X asks for more. The result has to pass the X-4 checks as well (`pdfx::left`),
+  less those that are this project's own print rules.
+- **What the printer has to know is never guessed.** `pdfx::condition` refuses a file whose printing condition neither it nor the caller
+  gives, or both give differently.
+- **The look is compared apart from it** (`repair::look`): `hayro` renders each page before and after, and the command reports pages that
+  differ. It is a report, not a condition, since taking out what PDF/A forbids can change a page.
+
+`rust/tests/repair.rs` holds what becomes of every PDF/A fixture to `tests/fixtures/pdfa/repaired.json`, and of every PDF/X-4
+fixture for print to `tests/fixtures/pdfs/repaired.json`. `rust/tests/mutation.rs` repairs files damaged at random, both ways. `bin/suites/repair.py` has veraPDF judge the results on any PDFs.
 
 ## Limits
 
@@ -398,6 +435,8 @@ Our own, on the object model:
 - **Parsed values copy their raw slices,** so a real keeps its text and a string its bytes. Created reals use Rust's shortest `f64`
   text, which never has an exponent (PDF has none). Streams are copied raw with their filters, never re-encoded: that keeps `crop`
   pixel-identical.
+- **`repair` writes the whole document** with it, as PDF 1.7 and with the trailer `/ID` PDF/A asks for. A stream it gave new data is
+  written with that.
 - **Copying between documents** goes through a graft map, walked with an explicit stack. A copied page resolves its inherited
   `/Resources`, `/MediaBox` and `/Rotate`, drops `/Parent`, `/Annots` and `/StructParents`, and writes a dangling reference as `null`.
 - **Unused resources are pruned** with a tier-6 listener that records the names used; if a content stream is damaged, every resource

@@ -358,8 +358,9 @@ fn literal(buf: &[u8], start: usize) -> Result<Token<'_>, Damage> {
     })
 }
 
-/// A literal string's bytes with its escapes and line ends decoded as 7.3.4.2 says.
-pub(crate) fn literal_bytes(raw: &[u8]) -> Vec<u8> {
+/// A literal string's bytes with its escapes and line ends decoded as 7.3.4.2 says, or, when `lenient`, as veraPDF does it,
+/// which keeps line ends as they are.
+pub(crate) fn literal_bytes(raw: &[u8], lenient: bool) -> Vec<u8> {
     let mut out = Vec::with_capacity(raw.len());
     let mut i = 0;
     while let Some(&b) = raw.get(i) {
@@ -394,7 +395,7 @@ pub(crate) fn literal_bytes(raw: &[u8]) -> Vec<u8> {
                 }
             }
             // A bare end of line, of any of the three kinds, reads as one line feed.
-            b'\r' => {
+            b'\r' if !lenient => {
                 i += usize::from(raw.get(i) == Some(&b'\n'));
                 out.push(b'\n');
             }
@@ -504,10 +505,15 @@ mod tests {
         assert_eq!(hex_bytes(b"41 42 4"), b"AB@");
         assert_eq!(hex_bytes(b""), b"");
         assert_eq!(
-            literal_bytes(b"a\\n\\r\\t\\b\\f\\(\\)\\\\\\101\\7x\\8\\\r\nb\\\nc\r\nd\re\n\\"),
+            literal_bytes(b"a\\n\\r\\t\\b\\f\\(\\)\\\\\\101\\7x\\8\\\r\nb\\\nc\r\nd\re\n\\", false),
             b"a\n\r\t\x08\x0c()\\A\x07x8bc\nd\ne\n"
         );
-        assert_eq!(literal_bytes(b"\\0011"), b"\x011");
+        assert_eq!(literal_bytes(b"\\0011", false), b"\x011");
+        assert_eq!(
+            literal_bytes(b"a\rb\r\nc\\\r\nd", true),
+            b"a\rb\r\ncd",
+            "veraPDF keeps line ends"
+        );
     }
 
     proptest! {

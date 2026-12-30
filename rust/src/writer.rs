@@ -50,7 +50,7 @@ impl<'a> Writer<'a> {
 
     /// The new number of the document's object `old`, which is copied when the file is finished; `None` when the
     /// document does not have it.
-    fn graft(&mut self, old: u32) -> Option<u32> {
+    pub(crate) fn graft(&mut self, old: u32) -> Option<u32> {
         if let Some(new) = self.map.get(&old) {
             return Some(*new);
         }
@@ -64,6 +64,11 @@ impl<'a> Writer<'a> {
         self.map.insert(old, new);
         self.queue.push((old, new, object));
         Some(new)
+    }
+
+    /// The objects of the document that are copied.
+    pub(crate) fn copied(&self) -> impl Iterator<Item = u32> {
+        self.map.keys().copied()
     }
 
     /// `object` as PDF syntax, its references grafted.
@@ -194,10 +199,16 @@ impl<'a> Writer<'a> {
 
     /// The finished file: every grafted object copied, then the header, objects, cross-reference table and trailer.
     /// The version is the document's.
-    pub(crate) fn finish(mut self, root: u32) -> Vec<u8> {
+    pub(crate) fn finish(self, root: u32) -> Vec<u8> {
+        let version = self.doc.version();
+        self.finish_as(root, version, |_| Vec::new())
+    }
+
+    /// [`Self::finish`] as PDF `version`, with what `trailer` makes of the objects written for the trailer to say too.
+    pub(crate) fn finish_as(mut self, root: u32, version: &[u8], trailer: impl FnOnce(&[u8]) -> Vec<u8>) -> Vec<u8> {
         self.copy_all();
         let mut out = b"%PDF-".to_vec();
-        out.extend(self.doc.version());
+        out.extend(version);
         out.extend(b"\n%\xE2\xE3\xCF\xD3\n");
         let mut offsets = Vec::new();
         for (i, body) in self.bodies.iter().enumerate() {
@@ -206,17 +217,17 @@ impl<'a> Writer<'a> {
             out.extend(body.as_deref().unwrap_or(b"null"));
             out.extend(b"\nendobj\n");
         }
+        let trailer = trailer(&out);
         let xref = out.len();
         let mut table = format!("xref\n0 {}\n0000000000 65535 f \n", offsets.len() + 1);
         for offset in offsets {
             let _ = writeln!(table, "{offset:010} 00000 n ");
         }
         let size = self.bodies.len() + 1;
-        let _ = write!(
-            table,
-            "trailer\n<</Size {size} /Root {root} 0 R>>\nstartxref\n{xref}\n%%EOF\n"
-        );
+        let _ = write!(table, "trailer\n<</Size {size} /Root {root} 0 R");
         out.extend(table.as_bytes());
+        out.extend(trailer);
+        out.extend(format!(">>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
         out
     }
 }
@@ -245,7 +256,7 @@ pub(crate) fn name(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// A string in hexadecimal form, which holds any bytes as they are (7.3.4.3).
-fn string(bytes: &[u8]) -> Vec<u8> {
+pub(crate) fn string(bytes: &[u8]) -> Vec<u8> {
     let mut out = vec![b'<'];
     for b in bytes {
         out.extend(format!("{b:02X}").as_bytes());

@@ -135,6 +135,23 @@ def report(flavour: str, rows: list[tuple[pathlib.Path, list[str] | None, dict]]
     return 1 if len(lines) > 1 or unjudged else 0
 
 
+def selected(args: argparse.Namespace) -> list[pathlib.Path]:
+    """The PDFs that the paths, --set and --all name."""
+    files = [f for p in args.paths for f in (sorted(p.rglob("*.pdf")) if p.is_dir() else [p])]
+    if args.set or args.all:
+        for line in (TESTDB / "samples" / "index.jsonl").read_text().splitlines():
+            record = json.loads(line)
+            wanted = (args.all or record["set"] in args.set) and record["kind"] == "pdf"
+            if wanted and record["duplicate_of"] is None and not record["malicious"]:
+                files.append(TESTDB / record["path"])
+    return [file.resolve() for file in files]
+
+
+def build() -> None:
+    command = ["cargo", "build", "--release", "--features", "cli", "--bin", "proof-pdf"]
+    subprocess.run(command, cwd=ROOT / "rust", check=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("paths", nargs="*", type=pathlib.Path)
@@ -150,17 +167,8 @@ def main() -> int:
         (FIXTURES / "expected.json").write_text("{\n" + ",\n".join(lines) + "\n}\n")
         return 0
 
-    files = [f for p in args.paths for f in (sorted(p.rglob("*.pdf")) if p.is_dir() else [p])]
-    if args.set or args.all:
-        for line in (TESTDB / "samples" / "index.jsonl").read_text().splitlines():
-            record = json.loads(line)
-            wanted = (args.all or record["set"] in args.set) and record["kind"] == "pdf"
-            if wanted and record["duplicate_of"] is None and not record["malicious"]:
-                files.append(TESTDB / record["path"])
-    files = [file.resolve() for file in files]
-
-    build = ["cargo", "build", "--release", "--features", "cli", "--bin", "proof-pdf"]
-    subprocess.run(build, cwd=ROOT / "rust", check=True)
+    files = selected(args)
+    build()
     OUT.mkdir(parents=True, exist_ok=True)
     version = subprocess.run([VERAPDF, "--version"], capture_output=True, text=True, check=True).stdout.split()[1]
     kept = OUT / f"verapdf-{version}-{args.flavour}.json"

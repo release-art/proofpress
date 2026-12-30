@@ -307,9 +307,8 @@ fn float(n: i64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::args::{Binding, Cli, ColourMode, Command, TargetVersions};
+    use crate::cli::args::{Binding, ColourMode, TargetVersions};
     use crate::findings::Level;
-    use clap::Parser;
 
     /// A fresh directory for one test.
     fn scratch(name: &str) -> PathBuf {
@@ -320,9 +319,7 @@ mod tests {
     }
 
     fn options(args: &[&str]) -> Verify {
-        let words = ["proof-pdf", "verify"].iter().chain(args).copied();
-        let Command::Verify(o) = Cli::try_parse_from(words).unwrap().command;
-        *o
+        *crate::cli::tests::options(&[&["proof-pdf", "verify"], args].concat()).unwrap()
     }
 
     fn error(result: Result<impl std::fmt::Debug, Usage>) -> String {

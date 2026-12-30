@@ -8,7 +8,7 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 
 | Piece | What it is |
 |---|---|
-| [`proof-pdf`](#proof-pdf) | CLI and library that hold a print PDF to PDF/X, print checks and, when asked, PDF/A. |
+| [`proof-pdf`](#proof-pdf) | CLI and library that hold a print PDF to PDF/X, print checks and, when asked, PDF/A; and make a PDF valid PDF/A. |
 | [`releaseart/lualatex`](#docker-images) | TeX Live 2025 with LuaLaTeX. |
 | [`releaseart/lualatex-python`](#docker-images) | Python, `lualatex` and Ghostscript: everything `proof-pdf` needs, without it. A base to `pip install` it on. |
 | [`releaseart/full`](#docker-images) | `lualatex` plus Ghostscript and `proof-pdf`. |
@@ -50,7 +50,7 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 - **K-only text** (opt-in, `--k-only-text`): text painted with any ink but K (a four-colour build, RGB, a spot or a pattern) is an error.
 - **Proofing** (the text and lines a page paints, measured in page points; see below).
 
-`inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
+`repair` makes a valid PDF/A of a PDF, and PDF/X-4 if asked ([below](#repair-to-pdfa-and-pdfx-4)). `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
 
 ```zsh
 pip install proof-pdf          # Python 3.11+; gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
@@ -61,11 +61,13 @@ proof-pdf verify job/ --exempt 'manual.pdf=internal docs, never printed'   # lis
 proof-pdf verify job/ --k-only-text       # house rule: text is K-only
 proof-pdf verify card.pdf --json          # machine-readable findings, for CI
 proof-pdf verify report.pdf --no-pdfx --pdfa --flavour 2b   # PDF/A alone, as veraPDF judges it
+proof-pdf repair report.pdf -o report-a.pdf                 # a valid PDF/A-2b in a new file, or the reason there is none
+proof-pdf repair job.pdf -o job-x4.pdf --pdfx x4 --cmyk-profile ISOcoated_v2_eci.icc --output-condition FOGRA39   # for print
 proof-pdf preview card.pdf --dpi 150
 proof-pdf --version                       # version, plus the commit when built from an image
 ```
 
-Without Python, the Rust `proof-pdf` runs `verify` on its own (`inspect`, `preview`, `extract`, `crop`, `layout` and
+Without Python, the Rust `proof-pdf` runs `verify` and `repair` on its own (`inspect`, `preview`, `extract`, `crop`, `layout` and
 `texlog` need the Python package):
 
 ```zsh
@@ -98,6 +100,51 @@ A job's config file works from Python too. `proof_pdf.load_profile(path=None, *,
 map, and `jobs`, `timeout` and the tool names. A file the CLI would reject raises `proof_pdf.ConfigError`. Pass those to
 `core.expand_targets` and `core.verify_files`, so the CLI and your code share one definition. `core.missing_tools(profile)` names the
 tools the profile needs (Ghostscript for total ink, veraPDF only when you name one) that are not on `PATH`, so a caller can fail early with one message.
+
+### Repair to PDF/A and PDF/X-4
+
+`proof-pdf repair FILE -o OUTPUT` writes a valid PDF/A-2b (`--flavour 3b` for PDF/A-3b) and lists every change with the clause of
+ISO 19005-2 that asks for it, or writes nothing and says why. `FILE` is never written over, and nothing leaves that does not pass
+`verify --pdfa`.
+
+| Mended | How |
+|---|---|
+| Structure and metadata | Written anew as PDF 1.7, labelled PDF/A; the title, author and dates are carried over into XMP |
+| Colour | An sRGB or CMYK output intent, or a default colour space; wrong ICC profiles are left out |
+| Fonts in the file | Missing glyphs and wrong widths are put right in the font program, so no text moves |
+| Fonts not in the file | Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats get a stand-in of the same widths. **Any other is refused by name**, unless you give it with `--font FILE` |
+| Scripts, forbidden actions, XFA, hidden annotations, signatures | Removed. A changed file cannot keep a valid signature |
+| Damaged files | The objects are found by reading the whole file. What cannot be read is refused, not dropped |
+| Encrypted files | Opened if they need no password |
+
+- **It says what looks different.** Every page is rendered before and after, and pages that changed are listed with how much of them did.
+  Look at those: a stand-in font has other letter shapes, and what was for the screen only may now show.
+- CMYK that says nothing about its press is taken as CGATS TR 001 (SWOP); give your own profile with `--cmyk-profile FILE`.
+- Attached files that are not PDF/A themselves are refused at 2b. PDF/A-3b allows them.
+- `--json` gives the changes, the comparison and the reasons. It exits 0 for a file written, 1 for a refusal and 2 for a file that
+  cannot be read.
+- Without `--pdfx` it aims at PDF/A only: a PDF/X file is made PDF/A, not kept to PDF/X.
+
+**For print, `--pdfx x4`** makes the file valid PDF/X-4 as well as PDF/A, and lists those changes with the clause of ISO 15930-7. What a
+printer has to know is taken from the file or from you, never guessed:
+
+| | Taken from | Without it |
+|---|---|---|
+| Printing condition | The file's output intent, else `--cmyk-profile FILE` with `--output-condition FOGRA39` | Refused. So is an option that contradicts the file |
+| Finished size | The page's `TrimBox` or `ArtBox`, else `--trim-mm 105x148`, centred on the page | The page is taken to be cut at its edges, and the report says so |
+| Trapping | The file | Labelled as not trapped, and the report says so |
+
+- **CMYK values, spot colours and overprint stay as they are.** CMYK in the printing condition's own profile becomes `DeviceCMYK`, which
+  is how PDF/X-4 has it. RGB stays RGB, with a profile: the printer converts it.
+- **Annotations and form fields that print become part of the page.** Links, what is set not to print, and all actions are removed;
+  bookmarks stay.
+- **Layers are fixed as they would print.** One that shows on screen only is off.
+- Bleed is never invented. PDF/X-4 does not ask for it, so check it with `verify --bleed-mm 3`.
+- The PDF/X-4 checks that judge the result are proof-pdf's own; veraPDF confirms the PDF/A half only. Given a printing condition where
+  a file has none, it made 40,677 of our 44,608 test PDFs PDF/X-4 ([what that shows, and what not](docs/benchmarks.md#for-print-with---pdfx-x4)).
+
+Of the 44,608 PDFs of our test base it made 40,967 valid and refused 3,017 with the reason, and veraPDF passes every
+file it wrote. The details, and the figures beside those of another converter, are in [docs/benchmarks.md](docs/benchmarks.md#repair).
 
 ### Checks
 
@@ -193,7 +240,7 @@ The print checks:
 proof-pdf uses veraPDF's published rules, so this shows that it matches veraPDF, not that it is a second opinion. It needs no Java,
 and checks a single file in under 0.01 s where veraPDF takes about half a second.
 
-Behind it are over 1,400 tests, 824 PDFs built for them, and a private set of 44,608 more PDFs, which neither the PDF/A nor the PDF/X
+Behind it are over 1,500 tests, 833 PDFs built for them, and a private set of 44,608 more PDFs, which neither the PDF/A nor the PDF/X
 checks crash or hang on. The full figures, their limits and how to repeat them are in [docs/benchmarks.md](docs/benchmarks.md).
 
 ### Proofing

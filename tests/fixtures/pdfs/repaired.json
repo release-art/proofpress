@@ -1,0 +1,1241 @@
+{
+  "x4-after-eof": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-alternate-presentations": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.10 the alternate presentations are removed x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-annot-inside-bleed": [
+    "refused: an annotation of type Text has no appearance, so what it looks like is not known"
+  ],
+  "x4-art-not-trim": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-author-bag": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 dc:creator is written as the seq propername its schema makes it x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-bad-name-escape": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-bad-xref": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.4 the objects are found by reading the whole file, as its cross-reference table is damaged x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-bleed-beyond-crop": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.12 a crop box is put around the bleed and the finished size, so more of the page may show x1"
+  ],
+  "x4-blend-mode-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.10 a blend mode PDF does not have, which is as good as none, is Normal x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-bx-ex": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-bx-open": [
+    "refused: PDF/X-4 x4.pdf-reference.conforms: not valid PDF (content.compatibility): BX and EX do not pair up"
+  ],
+  "x4-colorants-mismatch": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-content-limit": [
+    "refused: PDF/A-2b 6.1.13-8: A conforming file shall not nest q/Q pairs by more than 28 nesting levels -- Depth of graphics state nesting of q/Q operators (29) exceeded 28"
+  ],
+  "x4-content-unreadable": [
+    "refused: PDF/X-4 x4.pdf-reference.conforms: not valid PDF (content.damaged): content that cannot be parsed; the rest of the stream is not checked"
+  ],
+  "x4-crop-beyond-media": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.12 a crop box is put around the bleed and the finished size, so more of the page may show x1"
+  ],
+  "x4-crypt-filter": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-damaged-object": [
+    "refused: object 2 cannot be read"
+  ],
+  "x4-dangling-reference": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1"
+  ],
+  "x4-dct-truncated": [
+    "refused: PDF/X-4 x4.image.dct-valid: JPEG image 10: not valid JPEG data: the 0xFFC4 segment runs past the end"
+  ],
+  "x4-device-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.4.3 sRGB is given to colours in DeviceRGB by a default colour space x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-devicen-no-colorants": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.4.4 the ink Spot1 is described on its own x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-devicen-process-rgb": [
+    "refused: PDF/X-4 x4.spot.process-colorspace: a DeviceN's /Process colour space is ICCBased, not DeviceCMYK"
+  ],
+  "x4-duplicate-key": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-encrypted": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.3 the encryption is removed, which needed no password, and with it what it did not allow x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-filespec-not-embedded": [
+    "refused: PDF/X-4 x4.filespec.embedded: object 1: a file specification without /EF, so its file is not embedded"
+  ],
+  "x4-filter-abbreviated": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /Fl x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-font-glyph-missing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-font-hidden-oc": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 the font Helvetica, which is not in the file, is replaced: by the one built in for Helvetica x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-font-invisible-missing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-font-invisible-unembedded": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-font-not-embedded": [
+    "refused: the font ProofBox, for text with “-/4DFPX”, is not in the file; give it with --font FILE to have it embedded"
+  ],
+  "x4-font-notdef": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.4.1 a font program gets the glyphs text refers to and it lacks, as readers show them x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-font-widths": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.5 a font program's glyph widths are made those its font states, which the text is set with x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-form-ref": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.9 a form's reference to another file, /Ref is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-form-subtype2-ps": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.9 a form's /Subtype2 is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-good": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-group-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.4.3 sRGB is given to colours in DeviceRGB by a default colour space x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-gstate-htp": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.5 a graphics state's /HTP, which changes nothing, is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-gstate-ri-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.6 a rendering intent PDF does not have is RelativeColorimetric, as readers take it x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-gstate-tr": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.5 a graphics state's /TR, which changes nothing, is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-gstate-tr2": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.5 a graphics state's /TR2, which changes nothing, is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-halftone-name": [
+    "refused: PDF/X-4 x4.halftone.no-name: object 9: a halftone with /HalftoneName"
+  ],
+  "x4-halftone-transfer": [
+    "refused: PDF/X-4 x4.halftone.transfer-function: object 9: a /TransferFunction outside a non-primary type 5 component"
+  ],
+  "x4-halftone-type": [
+    "refused: PDF/X-4 x4.halftone.type-1-or-5: object 9: a halftone whose /HalftoneType is not 1 or 5"
+  ],
+  "x4-header-offset": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-icc-intent-copy": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.3 CMYK in the profile of the printing condition itself is DeviceCMYK, which is the same x1"
+  ],
+  "x4-icc-intent-profile": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.3 CMYK in the profile of the printing condition itself is DeviceCMYK, which is the same x1"
+  ],
+  "x4-icc-opm": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.4.2 overprint mode 1, which PDF/A does not allow with a CMYK profile, is mode 0 x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-icc-v5": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.3 CMYK in the profile of the printing condition itself is DeviceCMYK, which is the same x1"
+  ],
+  "x4-image-alternate-printed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.8 an image's /Alternates is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-info-conformance": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-info-in-pdf-schema": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Company, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-info-no-analogue": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 dc:description is taken over from the document information x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-info-title-differs": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-info-version-utf16": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-inline-image-unknown-end": [
+    "refused: PDF/X-4 x4.pdf-reference.conforms: not valid PDF (content.damaged): an inline image whose end cannot be determined; the rest of the stream is not checked"
+  ],
+  "x4-intent-custom": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-intent-identifier-not-text": [
+    "refused: the file has the profile of its printing condition, and --cmyk-profile is another one"
+  ],
+  "x4-intent-no-condition": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-intent-no-identifier": [
+    "refused: the file has the profile of its printing condition, and --cmyk-profile is another one"
+  ],
+  "x4-intent-no-profile": [
+    "refused: the file is made for Little-CMS test1, and --output-condition is FOGRA39"
+  ],
+  "x4-intent-not-in-registry": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-intent-not-pdfx": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.2 the output intent for the printing condition Little-CMS test1 is made whole x1"
+  ],
+  "x4-intent-profile-lab": [
+    "refused: the file is made for Little-CMS test1, and --output-condition is FOGRA39"
+  ],
+  "x4-intent-profile-monitor": [
+    "refused: the file is made for Little-CMS test1, and --output-condition is FOGRA39"
+  ],
+  "x4-intent-profile-ref": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-intent-profile-v5": [
+    "refused: the file is made for Little-CMS test1, and --output-condition is FOGRA39"
+  ],
+  "x4-intent-registry-misspelt": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.2 the ICC's registry of printing conditions is named as PDF/X names it x1"
+  ],
+  "x4-intent-registry-not-url": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-javascript": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.5.1 the document's scripts are removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-jbig2-truncated": [
+    "refused: PDF/X-4 x4.image.jbig2-valid: JBIG2 image 10: not valid JBIG2 data: segment 1's data runs past the end"
+  ],
+  "x4-jpx-bare-codestream": [
+    "refused: PDF/X-4 x4.jpx.baseline: JPEG 2000 image 10: not baseline JPX: jpx is not among the compatible brands; jpxb is not among the compatible brands; no Reader Requirements box after the File Type box"
+  ],
+  "x4-jpx-ciejab": [
+    "refused: PDF/X-4 x4.jpx.no-ciejab: JPEG 2000 image 10: the CIEJab colour space (19)"
+  ],
+  "x4-jpx-cmyk-as-device": [
+    "refused: the file is made for Little-CMS test1, and --output-condition is FOGRA39"
+  ],
+  "x4-jpx-depth-12": [
+    "refused: PDF/X-4 x4.jpx.bit-depth: JPEG 2000 image 10: a bit depth of 12, not 1, 8 or 16"
+  ],
+  "x4-jpx-five-channels": [
+    "refused: PDF/X-4 x4.jpx.channels: JPEG 2000 image 10: 5 channels, not 1, 3 or 4"
+  ],
+  "x4-jpx-mixed-depths": [
+    "refused: PDF/X-4 x4.jpx.uniform-depth: JPEG 2000 image 10: channels of different bit depths: [8, 8, 16, 16]"
+  ],
+  "x4-jpx-not-jpeg2000": [
+    "refused: PDF/X-4 x4.image.jpx-valid: JPEG 2000 image 10: not JPEG 2000 data (neither the file format nor a codestream)"
+  ],
+  "x4-jpx-plain-jp2": [
+    "refused: PDF/X-4 x4.jpx.baseline: JPEG 2000 image 10: not baseline JPX: jpx is not among the compatible brands; jpxb is not among the compatible brands; no Reader Requirements box after the File Type box"
+  ],
+  "x4-jpx-two-colours": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.27 a JPEG 2000 image keeps the first of its colour specifications x1"
+  ],
+  "x4-limit-devicen": [
+    "refused: PDF/X-4 x4.limits.graphics: a DeviceN space of 33 components, over 32"
+  ],
+  "x4-limit-integer": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.13 a number out of PDF/A's range is brought into it x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-limit-name": [
+    "refused: PDF/A-2b 6.1.13-4: A conforming file shall not contain any name longer than 127 bytes -- Name length (128) exceeded 127"
+  ],
+  "x4-limit-nesting": [
+    "refused: PDF/A-2b 6.1.13-8: A conforming file shall not nest q/Q pairs by more than 28 nesting levels -- Depth of graphics state nesting of q/Q operators (29) exceeded 28"
+  ],
+  "x4-lzw": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.7.2 a stream is encoded without /LZWDecode x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-many-updates": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.4 the objects are found by reading the whole file, as its cross-reference table is damaged x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-name-not-utf8": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x2",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-name-other-not-utf8": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-name-unescaped": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.8 a font, ink or structure type name that is no UTF-8 to validators is written in ASCII x2",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-nchannel-dotgain": [
+    "refused: PDF/X-4 x4.spot.no-dotgain: an NChannel space's /MixingHints has /DotGain"
+  ],
+  "x4-no-eol-before-endstream": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-no-header": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.4 the objects are found by reading the whole file, as its cross-reference table is damaged x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-no-media-box": [
+    "refused: PDF/X-4 x4.pdf-reference.conforms: not valid PDF (page.media-box): the page has no MediaBox, its own or inherited"
+  ],
+  "x4-no-output-intent": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.2 the output intent for the printing condition FOGRA39 is made whole x1"
+  ],
+  "x4-no-root": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-no-trailer-id": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-no-trim-or-art": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.12 a page that states no finished size is taken to be cut at its edges: see that it has no bleed or marks, or give the size with --trim-mm x1"
+  ],
+  "x4-no-xmp": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 dc:title is taken over from the document information x1",
+    "6.6 pdf:Producer is taken over from the document information x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 xmp:CreateDate is taken over from the document information x1",
+    "6.6 xmp:CreatorTool is taken over from the document information x1",
+    "6.6 xmp:ModifyDate is taken over from the document information x1",
+    "6.6 xmpMM:DocumentID, xmpMM:VersionID, xmpMM:RenditionClass, which PDF/X-4 asks for, are added x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-oc-as": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.9 layers are no longer switched by viewing, printing or exporting x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-oc-order-incomplete": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.9 layers missing from the list readers show are added to it x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-oc-same-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.9 a layer configuration gets a name of its own x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-oc-unnamed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.9 a layer configuration gets a name of its own x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-octal-overflow": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-odd-hex": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-open-action": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.18 what the document does when it is opened is removed x1"
+  ],
+  "x4-operator-in-bx": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-page-xmp-filtered": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 the metadata of a part of the file is written anew, without what PDF/A forbids x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-page-xmp-header-bytes": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 the metadata of a part of the file is written anew, without what PDF/A forbids x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-page-xmp-malformed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 the metadata of a part of the file, which holds nothing PDF/A allows, is removed x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-perms": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.4.3 what the file says of its signatures is removed with them x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-postscript-xobject": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.9 PostScript for printers, which nothing else shows, is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-pre-separated": [
+    "refused: PDF/X-4 x4.pre-separated.absent: the file looks pre-separated: every page paints one colorant, and the pages differ (Cyan, Magenta)"
+  ],
+  "x4-pres-steps": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.10 a page's presentation steps are removed x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-printermark-inside-trim": [
+    "refused: an annotation of type PrinterMark has no appearance, so what it looks like is not known"
+  ],
+  "x4-printing-order-clash": [
+    "refused: PDF/X-4 x4.spot.printing-order-consistent: a /PrintingOrder puts shared inks in another order than an earlier one"
+  ],
+  "x4-resource-missing": [
+    "refused: PDF/X-4 x4.complete.resources-inside: 1 resource name(s) used but not defined in /Resources, the first /Nowhere (XObject)"
+  ],
+  "x4-ri-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.6 a rendering intent PDF does not have is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-solidities-clash": [
+    "refused: PDF/X-4 x4.spot.solidities-consistent: the ink A has another /Solidities value than an earlier /MixingHints gives it"
+  ],
+  "x4-spot-confusing-name": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-spot-rgb-alternate": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.4.3 sRGB is given to colours in DeviceRGB by a default colour space x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-spot-two-definitions": [
+    "refused: the ink Spot1 is defined in ways that show different colours"
+  ],
+  "x4-stream-external": [
+    "refused: stream 10 has its data in another file"
+  ],
+  "x4-too-many-objects": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.1.4 the objects are found by reading the whole file, as its cross-reference table is damaged x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-transparency-no-group": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-trapnet-font-fauxing": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.17 a TrapNet annotation becomes a part of its page x1"
+  ],
+  "x4-trapnet-pcm-rgb": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.17 a TrapNet annotation becomes a part of its page x1"
+  ],
+  "x4-trapnet-untrapped": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.17 a TrapNet annotation becomes a part of its page x1"
+  ],
+  "x4-trapped-unknown": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file does not say that it is trapped, so it says that it is not x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-trim-and-art": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.12 an art box beside a trim box is removed x1"
+  ],
+  "x4-trim-beyond-bleed": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.12 a bleed box is put around the finished size and within the sheet x1"
+  ],
+  "x4-truncated": [
+    "unreadable: no startxref and offset in the last 1024 bytes"
+  ],
+  "x4-tt-differences": [
+    "refused: PDF/X-4 x4.font.truetype-nonsymbolic-no-differences: TrueType font ProofBox (object 9) is not symbolic and its encoding has /Differences"
+  ],
+  "x4-tt-no-encoding": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-tt-symbolic-encoding": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-tt-symbolic-two-cmaps": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.11.6 a TrueType font leads from codes to glyphs as PDF/A asks, to the same ones as before x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-two-pdfx-intents": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.4.2 a second output intent for the same printing condition is removed x1"
+  ],
+  "x4-unknown-filter": [
+    "refused: stream 6 cannot be decoded, so it cannot be encoded as PDF/A asks",
+    "refused: the file is made for Little-CMS test1, and --output-condition is FOGRA39"
+  ],
+  "x4-unknown-operator": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.2 an operator PDF does not have, which readers pass over, is removed x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-viewer-print-area": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.21 a viewer is no longer told to show or print another part of a page x1"
+  ],
+  "x4-xfa": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.4.2 the form's XFA copy is removed; its fields stay x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1",
+    "X-4 6.17 the form is removed; what is filled in stays on the pages x1"
+  ],
+  "x4-xmp-bad-create-date": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 xmp:CreateDate, which PDF/X-4 asks for, are added x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-bad-modify-date": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 xmp:ModifyDate, which PDF/X-4 asks for, are added x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-document-id-not-uuid": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-filtered": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-creator-tool": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-document-id": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 xmpMM:DocumentID, which PDF/X-4 asks for, are added x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-metadata-date": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-rendition-class": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 xmpMM:RenditionClass, which PDF/X-4 asks for, are added x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-title": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the document has no title and is called \"Untitled\" x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-trapped": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file does not say that it is trapped, so it says that it is not x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-version": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-no-version-id": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "6.6 xmpMM:VersionID, which PDF/X-4 asks for, are added x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-pdfxid-extra": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXConformance, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-prefix": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-wrong-type": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 dc:subject is written as the bag text its schema makes it x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xmp-wrong-version": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ],
+  "x4-xobject-opi": [
+    "6.1 the file is written anew, without what nothing refers to x1",
+    "6.2.3 a PDF/A output intent is added, with the profile of the output intent there is x1",
+    "6.2.9 a form's /OPI is removed x1",
+    "6.6 pdf:Trapped, which no schema defines, is declared in an extension schema x1",
+    "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
+    "6.6 the file is labelled PDF/A-2b x1",
+    "6.6 the file is labelled PDF/X-4 x1",
+    "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
+  ]
+}

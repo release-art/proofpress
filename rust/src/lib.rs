@@ -22,5 +22,6 @@ pub mod pdfa;
 pub mod preview;
 #[cfg(feature = "python")]
 mod python;
+pub mod repair;
 mod syntax;
 pub mod writer;

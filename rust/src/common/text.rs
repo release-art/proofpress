@@ -39,6 +39,15 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<String> {
     Some(text.split('\u{1B}').step_by(2).collect())
 }
 
+/// `text` as a text string.
+pub(crate) fn encode(text: &str) -> Vec<u8> {
+    if text.bytes().all(|b| matches!(b, b' '..=b'~')) {
+        return text.as_bytes().to_vec();
+    }
+    let units = text.encode_utf16().flat_map(u16::to_be_bytes);
+    [0xFE, 0xFF].into_iter().chain(units).collect()
+}
+
 /// Whether a string's bytes are UTF-16BE behind a byte order mark.
 pub(crate) fn is_utf16(bytes: &[u8]) -> bool {
     bytes.starts_with(b"\xFE\xFF")
@@ -56,6 +65,14 @@ mod tests {
             assert_eq!(decode(&[b'a', undefined]), None, "{undefined:#x}");
         }
         assert_eq!(decode(b"\xEF\xBB\xBFx").as_deref(), Some("ï»¿x"));
+    }
+
+    #[test]
+    fn what_is_encoded_reads_the_same() {
+        assert_eq!(encode("Job (1)"), b"Job (1)");
+        for text in ["Café 😀", "a\nb", ""] {
+            assert_eq!(decode(&encode(text)).as_deref(), Some(text));
+        }
     }
 
     #[test]

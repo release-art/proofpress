@@ -39,12 +39,7 @@ pub(crate) fn base_name(base: Base, code: u8) -> String {
             let name = place.and_then(|p| MAC_EXPERT.split_ascii_whitespace().nth(p.into()));
             name.filter(|n| *n != "-").map(str::to_owned)
         }
-        // `Base` makes these from characters, and the names of two are not the ones the fonts have.
-        _ => base.name(code).map(|name| match name.as_str() {
-            "ilde" => "tilde".to_owned(),
-            "middot" => "periodcentered".to_owned(),
-            _ => name,
-        }),
+        _ => base.name(code),
     };
     name.unwrap_or_else(|| ".notdef".to_owned())
 }
@@ -60,6 +55,11 @@ pub(crate) fn unicode(name: &str) -> Option<String> {
     if made || is_dingbat(name) || !name.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return None;
     }
+    Some(agl::name_to_chars(name).collect()).filter(|text: &String| !text.is_empty())
+}
+
+/// The text of `name` by the rules of the Adobe Glyph List too.
+pub(crate) fn text(name: &str) -> Option<String> {
     Some(agl::name_to_chars(name).collect()).filter(|text: &String| !text.is_empty())
 }
 
