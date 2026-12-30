@@ -18,6 +18,8 @@ use crate::common::date::days_from_civil;
 use crate::common::xmp::{self, RDF};
 use crate::document::Value;
 
+pub(crate) mod rewrite;
+
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
 const DC: &str = "http://purl.org/dc/elements/1.1/";
 const PDF: &str = "http://ns.adobe.com/pdf/1.3/";
@@ -833,7 +835,6 @@ type OwnFields = (String, HashMap<String, String>);
 
 /// What a type asks of a value.
 enum Type<'a> {
-    Any,
     Text(fn(&str) -> bool),
     LangAlt,
     Struct(&'a str, Fields<'a>),
@@ -949,14 +950,11 @@ impl Types {
             let types = self.main.as_deref().unwrap_or(self);
             return form == array && item.children.iter().all(|child| types.fit(child, of));
         }
-        let found = if name == "any" {
-            Some((self, Type::Any))
-        } else {
-            self.find(&name)
-        };
-        match found {
+        if name == "any" {
+            return true;
+        }
+        match self.find(&name) {
             None => false,
-            Some((_, Type::Any)) => true,
             Some((_, Type::Text(valid))) => item.form == Form::Simple && valid(&item.value),
             // One item with a language is enough, and so is no item.
             Some((_, Type::LangAlt)) => {

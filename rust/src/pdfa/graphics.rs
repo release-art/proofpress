@@ -37,6 +37,8 @@ pub(crate) struct Shared<'a> {
     kept: Cell<&'a Kept>,
     /// Contents read so far, by what their reading depends on.
     parsed: RefCell<HashMap<String, Rc<Parsed<'a>>>>,
+    /// Whose contents were read, and with which resources.
+    contents: RefCell<Vec<(Cos<'a>, Rc<Resources<'a>>)>>,
     /// The contents being read, outermost first.
     reading: RefCell<Vec<u32>>,
     /// The blending colour space the walk, or the page being read, is in.
@@ -49,6 +51,7 @@ impl<'a> Shared<'a> {
         Self {
             kept: Cell::new(kept),
             parsed: RefCell::default(),
+            contents: RefCell::default(),
             reading: RefCell::default(),
             blending: RefCell::default(),
             separations: RefCell::default(),
@@ -70,6 +73,27 @@ impl<'a> Shared<'a> {
         });
         self.kept.set(kept);
         kept.object.as_ref().unwrap_or(NULL)
+    }
+
+    /// The resources that contents read so far use and only their pages have.
+    pub(crate) fn borrowed(&self) -> Vec<super::Borrowed> {
+        let contents = self.contents.borrow();
+        let borrowed = contents.iter().filter_map(|(owner, resources)| {
+            let categories = resources.page.and_then(|page| page.object.dict())?;
+            let names = resources.borrowed.borrow();
+            let mut entries = Vec::new();
+            for (category, listed) in categories.entries() {
+                let listed = owner.doc.resolve(listed).and_then(Object::dict);
+                let used = listed
+                    .map_or_default(Dict::entries)
+                    .iter()
+                    .filter(|(name, _)| names.contains(&latin1(name)));
+                entries.extend(used.map(|(name, value)| (category.clone(), name.clone(), value.clone())));
+            }
+            let owner = owner.num.filter(|_| !entries.is_empty())?;
+            Some(super::Borrowed { owner, entries })
+        });
+        borrowed.collect()
     }
 }
 
@@ -380,6 +404,8 @@ impl<'a> Stream<'a> {
         cx.graphics.reading.borrow_mut().push(self.data.num.unwrap_or(0));
         let parsed = Rc::new(self.read(cx));
         cx.graphics.reading.borrow_mut().pop();
+        let content = (self.owner, self.resources.clone());
+        cx.graphics.contents.borrow_mut().push(content);
         cx.graphics.parsed.borrow_mut().insert(key, parsed.clone());
         parsed
     }
@@ -414,7 +440,7 @@ impl<'a> Stream<'a> {
         for item in read_loosely(&data, cx.doc.limits().nesting) {
             match item {
                 Loose::Op(name, operands) => reader.op(&name, &operands),
-                Loose::Image(dict) => reader.inline_image(dict),
+                Loose::Image(dict, _) => reader.inline_image(dict),
             }
         }
         Parsed {

@@ -30,6 +30,43 @@ pub(crate) struct Cli {
 pub(crate) enum Command {
     /// Verify each PDF against the PDF/X level, the print checks and, when asked, PDF/A and peak ink.
     Verify(Box<Verify>),
+    /// Make a PDF valid PDF/A and say what was changed, or say why it cannot be. Reads no config file.
+    Repair(Repair),
+}
+
+/// The `repair` command's options.
+#[derive(Debug, Args)]
+pub(crate) struct Repair {
+    /// The PDF to repair. It is never written over.
+    pub(crate) file: PathBuf,
+    /// Where the valid file goes. Nothing is written when there is none.
+    #[arg(long, short)]
+    pub(crate) output: PathBuf,
+    /// The PDF/A flavour to make it: 2b or 3b.
+    #[arg(long, default_value = "2b")]
+    pub(crate) flavour: String,
+    /// Make it PDF/X-4 too, for printing: x4. The file has to say what printing condition it is made for, or
+    /// --cmyk-profile and --output-condition do; RGB stays RGB, with a profile.
+    #[arg(long, value_name = "LEVEL")]
+    pub(crate) pdfx: Option<String>,
+    /// With --pdfx, the printing condition --cmyk-profile is of, as the ICC's registry names it, e.g. FOGRA39.
+    #[arg(long, value_name = "NAME", requires = "pdfx")]
+    pub(crate) output_condition: Option<String>,
+    /// With --pdfx, the finished size of pages that do not state theirs, e.g. 105x148, in the middle of the page.
+    /// Without it such a page is cut at its edges.
+    #[arg(long, value_name = "WxH", requires = "pdfx")]
+    pub(crate) trim_mm: Option<String>,
+    /// An ICC output profile for CMYK in a file that does not say what its CMYK is. Without one, that is CGATS TR 001
+    /// (SWOP), and with --pdfx the file is refused.
+    #[arg(long, value_name = "ICC")]
+    pub(crate) cmyk_profile: Option<PathBuf>,
+    /// A TrueType or OpenType font to embed where the PDF names it and does not have it. Repeatable. Without it, only
+    /// Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats can be replaced, by fonts of the same widths.
+    #[arg(long, value_name = "FILE")]
+    pub(crate) font: Vec<PathBuf>,
+    /// Report as JSON.
+    #[arg(long)]
+    pub(crate) json: bool,
 }
 
 /// Whether a PDF/X-5 target that is another version of the document a reference names is accepted.

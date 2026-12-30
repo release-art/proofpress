@@ -404,7 +404,7 @@ pub(crate) fn matrix(numbers: impl Iterator<Item = Option<f64>>) -> Matrix {
 }
 
 /// The bounding box of `points` through `m`; `None` without a matrix or points.
-fn bounds(m: Option<&Matrix>, points: &[(f64, f64)]) -> Option<Rect> {
+pub(crate) fn bounds(m: Option<&Matrix>, points: &[(f64, f64)]) -> Option<Rect> {
     let [sx, ry, rx, sy, tx, ty] = *m?;
     let mut mapped = points
         .iter()
@@ -480,6 +480,15 @@ pub(crate) fn components(doc: &Document, space: &Object) -> Option<usize> {
         b"DeviceN" => arg(0)?.array().map(<[Object]>::len),
         _ => None,
     }
+}
+
+/// The name of a colour space without parameters, which may be the only item of an array too (8.6.3).
+pub(crate) fn plain_name<'a>(doc: &'a Document, space: &'a Object) -> Option<&'a [u8]> {
+    let space = doc.resolve(space);
+    let only = space.and_then(Object::array).filter(|items| items.len() == 1);
+    only.and_then(<[Object]>::first)
+        .map_or(space, |one| doc.resolve(one))
+        .and_then(Object::name)
 }
 
 /// The resource `name` of `category` in `resources`, resolved.
@@ -813,7 +822,7 @@ impl Walker<'_> {
 
     /// `space` with its `Default` space when it is a device space and the resources have one (8.6.5.6).
     fn defaulted(&self, resources: Option<&Dict>, space: &Object) -> (Object, bool) {
-        let default: &[u8] = match space.name() {
+        let default: &[u8] = match plain_name(self.doc, space) {
             Some(b"DeviceGray") => b"DefaultGray",
             Some(b"DeviceRGB") => b"DefaultRGB",
             Some(b"DeviceCMYK") => b"DefaultCMYK",
@@ -1715,6 +1724,16 @@ mod tests {
                 vec![(Role::Fill, "DeviceCMYK".to_owned(), false, false, 1)],
                 vec![(Role::Fill, "DeviceGray".to_owned(), false, false, 1)],
             ]
+        );
+    }
+
+    /// Whether the resource names the device space or leads to its name.
+    #[test]
+    fn a_default_colour_space_counts_for_an_indirect_name_too() {
+        let resources = "<< /ColorSpace << /R 5 0 R /DefaultRGB [/CalRGB << >>] >> >>";
+        assert_eq!(
+            paints(&run(resources, "/R cs 0 0 1 sc f", &[(5, b"/DeviceRGB".to_vec())])),
+            [vec![(Role::Fill, "CalRGB".to_owned(), true, false, 0)]]
         );
     }
 

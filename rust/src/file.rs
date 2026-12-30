@@ -112,6 +112,18 @@ const WINDOW: usize = 1024;
 
 /// Open `buf`: everything tier 4 needs before any object is read.
 pub(crate) fn open(buf: &[u8], limits: &Limits) -> Result<Xref, Refusal> {
+    let xref = read(buf, limits)?;
+    if xref.trailer.get(b"Encrypt").is_some() {
+        return Err(Refusal::Encrypted);
+    }
+    if !matches!(xref.trailer.get(b"Root").map(|o| &o.value), Some(Value::Reference(..))) {
+        return Err(Refusal::NoRoot);
+    }
+    Ok(xref)
+}
+
+/// Read where the objects of `buf` are, encrypted or not.
+pub(crate) fn read(buf: &[u8], limits: &Limits) -> Result<Xref, Refusal> {
     let header = buf
         .windows(5)
         .take(WINDOW)
@@ -172,12 +184,6 @@ pub(crate) fn open(buf: &[u8], limits: &Limits) -> Result<Xref, Refusal> {
     }
     // The queue started with one section, so there is a newest one unless it failed, which returned above.
     let trailer = sections.first().map_or_default(|s| s.trailer.clone());
-    if trailer.get(b"Encrypt").is_some() {
-        return Err(Refusal::Encrypted);
-    }
-    if !matches!(trailer.get(b"Root").map(|o| &o.value), Some(Value::Reference(..))) {
-        return Err(Refusal::NoRoot);
-    }
     Ok(Xref {
         header,
         version,

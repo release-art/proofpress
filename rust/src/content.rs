@@ -19,7 +19,7 @@ use crate::filters::{self, Filter};
 use crate::pipeline::Limits;
 use crate::syntax::{self, Damage, Mode, Note, Parser, Read};
 
-pub(crate) use loose::{Loose, read_loosely};
+pub(crate) use loose::{Loose, read_loosely, read_placed};
 
 /// The operators of the PDF 1.6 Reference, Appendix A, Table A.1, which PDF/X-4 6.19 holds content to.
 pub(crate) const OPERATORS: [&[u8]; 73] = [
@@ -243,6 +243,18 @@ fn inline_image(
         };
         dict.push(spelled_out(&key).to_vec(), value);
     }
+    let (start, len) = image_data(parser, &dict, data, limits, spaces)?;
+    Ok((dict, start, len))
+}
+
+/// The data of the inline image `dict` and its `EI`, from after `ID`: where the data starts in `data` and how long it is.
+fn image_data(
+    parser: &mut Parser<'_>,
+    dict: &Dict,
+    data: &[u8],
+    limits: &Limits,
+    spaces: Spaces<'_>,
+) -> Result<(usize, usize), Problem> {
     let after_id = data.get(parser.position()..).unwrap_or_default();
     // A single white-space byte follows ID (8.9.7). Writers also put CR LF there, one end of line; that reading is taken
     // only when the data then ends exactly at EI and the one-byte reading does not.
@@ -254,7 +266,7 @@ fn inline_image(
     let mut problem = Problem::InlineEnd;
     for &skip in skips {
         let rest = after_id.get(skip..).unwrap_or_default();
-        let len = match (given, measure(&dict, rest, limits, spaces)) {
+        let len = match (given, measure(dict, rest, limits, spaces)) {
             (Some(given), Some(measured)) if given != measured => {
                 problem = Problem::InlineLength { given, measured };
                 continue;
@@ -270,7 +282,7 @@ fn inline_image(
             && word == b"EI"
         {
             *parser = trial;
-            return Ok((dict, raw.start + skip - 1, len));
+            return Ok((raw.start + skip - 1, len));
         }
         problem = Problem::NoEi;
     }

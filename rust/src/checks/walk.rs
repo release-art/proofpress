@@ -5,7 +5,7 @@
 //!
 //! The PDF/X prohibitions on keys cover the whole file (X4-Q3), not only what the pages paint, so they judge this list.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::document::{Dict, Document, Object, Value};
 
@@ -67,21 +67,21 @@ enum Found<'a> {
 /// Every dictionary in every object the walk at open read.
 pub(super) fn dicts(doc: &Document) -> Vec<Node<'_>> {
     let mut found = Vec::new();
-    let mut streams = Vec::new();
+    let mut streams = BTreeSet::new();
     for (num, object, stream, _) in doc.objects() {
         if let (Some(dict), Some(_)) = (object.dict(), stream) {
-            streams.push(std::ptr::from_ref(dict));
+            streams.insert(std::ptr::from_ref(dict));
         }
         visit(num, object, None, Parent::Key(None), &mut found);
     }
-    // The keys each object is referred to under, then each reference's place.
-    let mut keys: BTreeMap<u32, Vec<&[u8]>> = BTreeMap::new();
+    // The keys each object is referred to under, each once however often, then each reference's place.
+    let mut keys: BTreeMap<u32, BTreeSet<&[u8]>> = BTreeMap::new();
     for item in &found {
         if let Found::Reference {
             target, key: Some(key), ..
         } = item
         {
-            keys.entry(*target).or_default().push(key);
+            keys.entry(*target).or_default().insert(key);
         }
     }
     let mut referred: BTreeMap<u32, Vec<Place<'_>>> = BTreeMap::new();
@@ -122,10 +122,10 @@ pub(super) fn dicts(doc: &Document) -> Vec<Node<'_>> {
 }
 
 /// The keys a value sits inside: its enclosing key, or the keys its object is referred to under.
-fn parents<'a>(parent: Parent<'a>, keys: &BTreeMap<u32, Vec<&'a [u8]>>) -> Vec<&'a [u8]> {
+fn parents<'a>(parent: Parent<'a>, keys: &BTreeMap<u32, BTreeSet<&'a [u8]>>) -> Vec<&'a [u8]> {
     match parent {
         Parent::Key(key) => key.into_iter().collect(),
-        Parent::Top(num) => keys.get(&num).cloned().unwrap_or_default(),
+        Parent::Top(num) => keys.get(&num).into_iter().flatten().copied().collect(),
     }
 }
 

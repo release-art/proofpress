@@ -140,7 +140,8 @@ fn filespec_rule(
 ) -> Vec<Finding> {
     let exempt = |n: &Node<'_>| n.under(b"URLs") || exempt(n);
     let mut out = each(doc, check, clause, &|n| {
-        let filespec = n.name(b"Type") == Some(b"Filespec") || n.under(b"FS") || n.under(b"AF");
+        // A stream is none, whatever its key: a glyph may be called FS.
+        let filespec = n.name(b"Type") == Some(b"Filespec") || !n.stream && (n.under(b"FS") || n.under(b"AF"));
         when(
             filespec && !exempt(n) && n.dict.get(b"EF").is_none(),
             "a file specification without /EF, so its file is not embedded",
@@ -255,7 +256,7 @@ pub(super) fn tr2_default(doc: &Document, _: &Settings) -> Vec<Finding> {
     each(doc, X4_EXTGSTATE_TR2_DEFAULT, "6.13", &|n| {
         let tr2 = n.dict.get(b"TR2").filter(|_| ext_gstate(n));
         when(
-            tr2.is_some_and(|v| v.name() != Some(b"Default")),
+            tr2.is_some_and(|v| doc.resolve(v).and_then(Object::name) != Some(b"Default")),
             "an ExtGState with /TR2 other than /Default",
         )
     })
@@ -491,11 +492,12 @@ mod tests {
     #[test]
     fn what_is_allowed() {
         let catalog = b"<< /Pages 2 0 R /OpenAction [3 0 R /Fit] /ViewerPreferences << /ViewArea /BleedBox /PrintClip /MediaBox >> \
-            /AF [<< /Type /Filespec /EF << /F 6 0 R >> >>] /Names << /Dests 7 0 R >> /AcroForm << /Fields [] >> >>";
-        let objects: [(u32, &[u8]); 6] = [
+            /AF [<< /Type /Filespec /EF << /F 6 0 R >> >>] /Names << /Dests 8 0 R >> /AcroForm << /Fields [] >> >>";
+        let objects: [(u32, &[u8]); 7] = [
+            (7, b"/Default"),
             (1, catalog),
-            (2, b"<< /Type /Pages /Kids [3 0 R] /Resources << /ExtGState << /G 4 0 R /H << /HT << /HalftoneType 1 >> >> >> >> >>"),
-            (3, b"<< /Type /Page /BleedBox [0 0 1 1] /CharProcs << /A 5 0 R >> >>"),
+            (2, b"<< /Type /Pages /Kids [3 0 R] /Resources << /ExtGState << /I << /TR2 7 0 R >> /G 4 0 R /H << /HT << /HalftoneType 1 >> >> >> >> >>"),
+            (3, b"<< /Type /Page /BleedBox [0 0 1 1] /CharProcs << /A 5 0 R /FS 5 0 R >> >>"),
             (4, b"<< /TR2 /Default /HT << /HalftoneType 5 /Cyan << /HalftoneType 1 >> /Spot1 << /HalftoneType 1 /TransferFunction /Identity >> /Default /Unused >> >>"),
             (5, b"<< /Length 0 >>\nstream\n\nendstream"),
             (6, b"<< /Length 0 >>\nstream\n\nendstream"),

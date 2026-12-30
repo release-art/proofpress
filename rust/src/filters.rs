@@ -131,18 +131,20 @@ fn flate(data: &[u8], out: &mut Vec<u8>, budget: usize, lenient: bool) -> Result
     let (bytes, damage) = match decompress_to_vec_zlib_with_limit(data, budget) {
         Ok(bytes) => (bytes, None),
         Err(e) if e.status == TINFLStatus::HasMoreOutput => (e.output, Some(Damage::OverBudget(budget))),
-        Err(e) if lenient => (flate_kept(data, e.output), Some(Damage::Corrupt(Filter::Flate))),
-        Err(e) => (e.output, Some(Damage::Corrupt(Filter::Flate))),
+        Err(e) => (
+            flate_kept(data, e.output, lenient),
+            Some(Damage::Corrupt(Filter::Flate)),
+        ),
     };
     *out = bytes;
     damage.map_or(Ok(()), Err)
 }
 
-/// What veraPDF keeps of damaged `data`: it reads at most 2048 bytes at a time and gives at most 2048 for them, and what
-/// the step that meets the damage gave is lost, unless it is the first. Data that only stops short is kept whole. `out`
-/// is long enough for all of it.
+/// What damaged `data` gives before the damage, and no zeros after it, or, when `lenient`, what veraPDF keeps of that:
+/// it reads at most 2048 bytes at a time and gives at most 2048 for them, and what the step that meets the damage gave is
+/// lost, unless it is the first. Data that only stops short is kept whole. `out` is long enough for all of it.
 // ponytail: a match that runs over the end of a step counts with the next one, a few bytes off; exact needs zlib itself.
-fn flate_kept(data: &[u8], mut out: Vec<u8>) -> Vec<u8> {
+fn flate_kept(data: &[u8], mut out: Vec<u8>, lenient: bool) -> Vec<u8> {
     const STEP: usize = 2048;
     let flags = inflate_flags::TINFL_FLAG_PARSE_ZLIB_HEADER
         | inflate_flags::TINFL_FLAG_COMPUTE_ADLER32
@@ -150,11 +152,11 @@ fn flate_kept(data: &[u8], mut out: Vec<u8>) -> Vec<u8> {
         | inflate_flags::TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF;
     let mut state = Box::<DecompressorOxide>::default();
     let mut kept = 0;
-    for step in data.chunks(STEP) {
+    for step in data.chunks(if lenient { STEP } else { data.len().max(1) }) {
         let (status, _, given) = decompress(&mut state, step, &mut out, kept, flags);
         if status != TINFLStatus::NeedsMoreInput {
             let whole = given / STEP * STEP;
-            kept += if kept + whole == 0 { given } else { whole };
+            kept += if !lenient || kept + whole == 0 { given } else { whole };
             break;
         }
         kept += given;
@@ -291,9 +293,9 @@ fn lzw(data: &[u8], out: &mut Vec<u8>, early: bool, budget: usize, lenient: bool
             (None, Some(prev)) if !past && (code == table.len() || lenient) => {
                 prev.iter().chain(prev.first()).copied().collect()
             }
-            // As in veraPDF, what was read since the last end of the data is lost.
             _ => {
-                out.truncate(ended);
+                // As in veraPDF, what was read since the last end of the data is lost.
+                out.truncate(if lenient { ended } else { out.len() });
                 return Err(corrupt);
             }
         };
@@ -597,8 +599,12 @@ mod tests {
         let over = (Decoded::Plain(b"AB".to_vec()), Some(Damage::OverBudget(2)));
         assert_eq!(salvage(b"414243>", &one(Filter::AsciiHex), 2, false), over);
         let flate = compress_to_vec_zlib(&[b'a'; 50], 0);
-        let cut = salvage(flate.get(..30).unwrap(), &one(Filter::Flate), 100, false);
-        assert!(matches!(cut, (Decoded::Plain(data), Some(_)) if !data.is_empty()));
+        let damaged = Some(Damage::Corrupt(Filter::Flate));
+        // A header of two bytes, five of the block, and the data as it is.
+        let cut = salvaged(flate.get(..30).unwrap(), Filter::Flate);
+        assert_eq!(cut, (Decoded::Plain(vec![b'a'; 23]), damaged));
+        let none = salvaged(b"no such data", Filter::Flate);
+        assert_eq!(none, (Decoded::Plain(Vec::new()), damaged));
     }
 
     #[test]

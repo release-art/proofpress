@@ -184,6 +184,15 @@ impl Profile {
         }
     }
 
+    /// Whether the rules let a colour space, or an output intent when `output`, have it.
+    pub(crate) fn is_allowed(&self, output: bool) -> bool {
+        let class = self.class.as_deref();
+        let space = self.space.as_deref();
+        (matches!(class, Some("prtr" | "mntr")) || (!output && matches!(class, Some("scnr" | "spac"))))
+            && (matches!(space, Some("RGB " | "CMYK" | "GRAY")) || (!output && space == Some("Lab ")))
+            && self.version.is_some_and(|v| v < 5.0)
+    }
+
     pub(crate) fn node<'a>(&self, kind: &'static str) -> Thing<'a> {
         Thing::new(kind)
             .prop("N", self.components)

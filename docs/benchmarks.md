@@ -1,7 +1,8 @@
 # Benchmarks
 
-What proof-pdf is tested on, and how its PDF/A verdicts compare with those of veraPDF and Apache PDFBox Preflight. Measured on 28 December 2026: the code of 0.6.0
-against veraPDF 1.30.4, on an Apple M4 Pro.
+What proof-pdf is tested on, how its PDF/A verdicts compare with those of veraPDF and Apache PDFBox Preflight, and how many files
+`repair` can mend. Measured on 28 December 2026, unless a section says otherwise: the code of 0.6.0 against veraPDF 1.30.4, on an
+Apple M4 Pro.
 
 ## PDF/A: the public test suites
 
@@ -56,6 +57,125 @@ Test suites are small and tidy, so proof-pdf and veraPDF also ran over our whole
 knowingly differ from veraPDF" in [`interpretations.md`](interpretations.md). So few pass because few PDFs
 in the wild are PDF/A.
 
+## Repair
+
+`proof-pdf repair` ran over the same 44,608 PDFs on 29 December 2026, with the code of 0.7.0, and veraPDF judged every file it
+repaired. The first column is the web PDFs of the
+[benchmark of Kura](https://github.com/alam00000/bentopdf-kura), an open-source PDF/A converter, byte for byte the same files.
+
+| At PDF/A-2b | Kura's set | The rest | All |
+|---|---|---|---|
+| Files | 29,708 | 14,900 | 44,608 |
+| Repaired | 27,850 | 13,117 | 40,967 |
+| Valid already | 37 | 482 | 519 |
+| Refused, with the reason | 1,768 | 1,249 | 3,017 |
+| Unreadable | 53 | 52 | 105 |
+| **Written, and failed by veraPDF** | **0** | **0** | **0** |
+
+What it refuses, over all files:
+
+| Reason | Files |
+|---|---|
+| A font that is not in the file and has no stand-in, or an embedded one that cannot be edited | 2,258 |
+| An attached file that is not PDF/A | 344 |
+| Data that cannot be read | 83 |
+| A password | 62 |
+| All else: XFA forms, text fields without an appearance, limits of PDF/A | 270 |
+
+- **At 3b, attachments may stay.** Of the 215 files in Kura's set refused for one, 214 are repaired with `--flavour 3b` and one was
+  valid already.
+- **The rest is harder on purpose.** It has the test files of other PDF software, many of them broken by design.
+
+### Beside Kura
+
+| Kura's set, at PDF/A-2b | proof-pdf | Kura, as published |
+|---|---|---|
+| A PDF/A file comes out | 27,887 (93.9%) | 29,498 of 29,711 (99.3%) |
+| Results veraPDF judged | All of those repaired | One in ten: 2,972 |
+| Of those, failed by veraPDF | 0 | 22 (0.7%) |
+
+- **Kura converts more files.** 1,608 that it converts we refuse: 1,330 for a font, 215 for an attachment that 3b allows, 45 as
+  part of them cannot be read, 18 for all else. Kura puts another font in for almost any that is missing; we do it only where the
+  stand-in has the same widths, or you give the font with `--font`.
+- Of the 22 files whose results veraPDF failed, proof-pdf repairs 20 and refuses 2.
+- We did not run Kura. Its figures are from the results file at its tag v1.3.0, without the pdf.js files that are also in it; three
+  of the 29,711 are copies of others.
+
+### What looks different
+
+Every page is rendered before and after. 1,092 of the repaired files (2.7%) have a page on which more than 0.2% of the pixels differ
+clearly, and 167 have one with more than 1%. `repair` names those pages. The causes:
+
+| Cause | Files |
+|---|---|
+| A stand-in for a font that is not in the file, which another reader would replace in its own way | 584 |
+| `/Interpolate`, the smoothing of images, which PDF/A forbids | 465 |
+| All else, such as annotations drawn for the first time and edited fonts | 43 |
+
+- We rendered the files that differ with Ghostscript as well, and looked at those it showed as most different. That
+  found lost shapes and wrong letters, which are mended. What is left in "all else" is small, but for one file whose two definitions
+  of one ink became one.
+- In 6 repaired files our renderer cannot show some or all pages, so those were not compared. `repair` says so.
+- Files grow by 5% in the middle case and 12.5% in all (300 files at random).
+
+### For print, with `--pdfx x4`
+
+`proof-pdf repair --pdfx x4` ran over the same files on 29 December 2026, with the code of 0.7.0. A file with a printing condition
+of its own kept it; all others were made for FOGRA39 with the ISO Coated v2 (ECI) profile, as if the user had given both.
+
+| To PDF/X-4 and PDF/A-2b | Kura's set | The rest | All |
+|---|---|---|---|
+| Files | 29,708 | 14,900 | 44,608 |
+| Written, for the file's own printing condition | 37 | 188 | 225 |
+| Written, for the one given | 27,280 | 13,172 | 40,452 |
+| Refused, with the reason | 2,338 | 1,488 | 3,826 |
+| Unreadable | 53 | 52 | 105 |
+| **Written, and failed by veraPDF at PDF/A-2b** | **0** | **0** | **0** |
+
+How far each part of the result is confirmed:
+
+| What | By whom |
+|---|---|
+| It is valid PDF/A-2b | veraPDF, on all 40,677 files |
+| The inks stay as they were | Ghostscript, on the first two pages of 2,224 files; see below |
+| It is valid PDF/X-4 | **Only proof-pdf's own checks.** No other PDF/X-4 validator has judged these files |
+
+So a mistake in how we read ISO 15930-7 would be in the repair and in the check alike. The readings are in
+[`interpretations.md`](interpretations.md).
+
+What it refuses:
+
+| Reason | Files |
+|---|---|
+| A font that is not in the file and has no stand-in, or an embedded one that cannot be edited | 2,247 |
+| An embedded font that lacks a glyph the text shows, or breaks PDF/X-4 in another way we cannot mend | 606 |
+| An attached file that is not PDF/A | 328 |
+| Data that cannot be read | 169 |
+| A password, or encryption that is not the standard one | 71 |
+| Made for another printing condition than the one given | 63 |
+| A JPEG 2000 image that is not baseline | 55 |
+| A finished size that goes beyond the sheet | 35 |
+| All else | 252 |
+
+**The inks.** Ghostscript separated each original and its result into plates, through the profile of the result. That was done for all
+225 files with a printing condition of their own and for 2,000 of the others, taken at random. A file differs when more than 0.2% of
+the pixels of a plate do, by more than 5%.
+
+| | Own condition | Condition given |
+|---|---|---|
+| Same plates | 220 | 1,489 |
+| Differ: a stand-in for a font that is not in the file | 0 | 421 |
+| Differ: `/Interpolate` is gone | 1 | 84 |
+| Differ: all else | 4 | 5 |
+| Ghostscript cannot separate the original | 0 | 1 |
+
+- The causes are told by what `repair` changed. We looked at the largest differences and at most of "all else", and found no colour that
+  went wrong. "All else" is originals that Ghostscript reads otherwise or not at all, an ink whose name was not valid, a drawn
+  annotation, and a crop box that hid part of the finished page.
+- Few files of our base have a printing condition, and many of those are test files. Print jobs are thinly covered.
+- On a screen, 1,363 of the results (3.4%) have a page that looks different, and 277 have one with more than 1% of it changed. Beside
+  the causes under PDF/A, 189 of them have lost or gained something as annotations and form fields became what would print.
+
 ## Speed
 
 PDF/A-2b over the 986 files of the corpus's `PDF_A-2b` folder, the middle of three runs:
@@ -82,10 +202,11 @@ We know of no public PDF/X suite that gives a verdict for each file, so there is
 
 | What | Size | Where |
 |---|---|---|
-| Python tests | 952 | `tests/`, in CI |
-| Rust tests | 456, and 302 Gherkin scenarios, covering every line, region and function | `rust/`, in CI |
+| Python tests | 956 | `tests/`, in CI |
+| Rust tests | 592, and 302 Gherkin scenarios, covering every line, region and function | `rust/`, in CI |
 | Print and PDF/X fixtures | 410 PDFs | `tests/fixtures/pdfs/`, committed |
-| PDF/A fixtures | 414 PDFs, with veraPDF's answer at each flavour it judges (4,546 in all) | `tests/fixtures/pdfa/`, committed |
+| PDF/A fixtures | 416 PDFs, with veraPDF's answer at each flavour it judges (4,568 in all) | `tests/fixtures/pdfa/`, committed |
+| Encrypted fixtures, for `repair` | 7 PDFs | `tests/fixtures/repair/`, committed |
 | Other PDFs | 44,608 distinct files | Private, as many may not be redistributed |
 
 The private set is mostly web PDFs from Common Crawl and SafeDocs, with public research collections, the regression files of
@@ -103,3 +224,6 @@ bin/suites/pdfa.sh veraPDF-corpus/PDF_A-2b --flavour 2b
 It lists each file the two fail for different rules. Preflight ran as
 `java -jar preflight-app-3.0.8.jar FILE`, one file at a time. With `proof-pdf-test-db` checked out,
 `bin/suites/pdfa.sh --all` and `bin/suites/pdfx.sh --all` repeat the runs over the whole test base.
+`bin/suites/repair.sh PATH` repairs any folder of PDFs and has veraPDF judge the results; `--all` takes the test base. With
+`--cmyk-profile FILE --output-condition NAME` it makes PDF/X-4 too, and `bin/suites/inks.sh` with the same options then compares the
+plates.

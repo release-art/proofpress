@@ -1,15 +1,15 @@
 //! Tier 5: objects on request, filled at open and then frozen, and the page tree (ISO 32000-2, 7.7).
 //!
-//! [`Document::open`] reads every object reachable from the trailer, once, in a fixed order, into a table that is not
-//! changed afterwards. A damaged object is a gap the rest of the walk goes around; a reference to an object that does not
-//! exist reads as null (7.3.10), and the walk records why.
+//! [`Document::open`] reads every object reachable from the trailer, once, in a fixed order, into a table that no reader
+//! changes; only `repair` does, on a document of its own. A damaged object is a gap the rest of the walk goes around; a
+//! reference to an object that does not exist reads as null (7.3.10), and the walk records why.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
 
 pub(crate) use crate::file::SectionAt;
 use crate::file::{self, Entry, ObjectDamage, Refusal, StreamSpacing, Xref};
-use crate::filters::Decoded;
+pub(crate) use crate::filters::Decoded;
 use crate::filters::Filter;
 use crate::findings::{Finding, Location, OBJECT_DANGLING_REFERENCE, STREAM_FILTER};
 use crate::pipeline::Limits;
@@ -27,6 +27,8 @@ pub enum Buffer {
     File,
     /// The decoded data of this object stream.
     ObjectStream(u32),
+    /// Data `repair` gave this stream.
+    Given(u32),
 }
 
 /// One object as the walk read it.
@@ -112,6 +114,8 @@ pub struct Document {
     dangling: Vec<(u32, u16, Dangling)>,
     limits: Limits,
     cache: Mutex<Cache>,
+    /// The data streams were given since the file was read.
+    given: BTreeMap<u32, Vec<u8>>,
 }
 
 impl Document {
@@ -131,6 +135,7 @@ impl Document {
             dangling: Vec::new(),
             limits: *limits,
             cache: Mutex::default(),
+            given: BTreeMap::new(),
         };
         let mut stack: Vec<(u32, u16)> = Vec::new();
         for (_, value) in doc.xref.trailer.entries().iter().rev() {
@@ -198,7 +203,8 @@ impl Document {
     }
 
     /// Stream `num`'s data with every filter applied, when it is a stream the walk read and its filters decode it; not
-    /// for image data, which stays encoded here. Read leniently, a damaged stream gives what came before the damage. The tiers below report a stream that cannot be decoded.
+    /// for image data, which stays encoded here. Read leniently, a damaged stream gives what came before the damage. The
+    /// tiers below report a stream that cannot be decoded.
     pub(crate) fn stream_data(&self, num: u32) -> Option<Vec<u8>> {
         match self.decoded(num)? {
             (Decoded::Plain(data), whole) if whole || self.limits.lenient => Some(data),
@@ -285,7 +291,7 @@ impl Document {
         if let Some(hit) = cache().streams.get(&num) {
             return hit.clone();
         }
-        let decoded = self.decode(num);
+        let decoded = self.decode(num, &self.limits);
         let size = match &decoded {
             Some((Decoded::Plain(data) | Decoded::Encoded(data), _)) => data.len(),
             None => 0,
@@ -298,7 +304,7 @@ impl Document {
         decoded
     }
 
-    fn decode(&self, num: u32) -> Option<(Decoded, bool)> {
+    fn decode(&self, num: u32, limits: &Limits) -> Option<(Decoded, bool)> {
         let Some(Slot::Loaded {
             object: Object {
                 value: Value::Dict(dict),
@@ -311,8 +317,18 @@ impl Document {
             return None;
         };
         let resolve = |o: &Object| self.resolve(o).cloned();
-        let (decoded, damage) = file::salvage(self.bytes(*buffer), dict, *range, &self.limits, &resolve)?;
+        let (decoded, damage) = file::salvage(self.bytes(*buffer), dict, *range, limits, &resolve)?;
         Some((decoded, damage.is_none()))
+    }
+
+    /// Stream `num` as readers decode it, whatever the document was read as, and whether all of it could be: what the
+    /// filters gave before the damage, when it is damaged.
+    pub(crate) fn salvaged(&self, num: u32) -> Option<(Decoded, bool)> {
+        let limits = Limits {
+            lenient: false,
+            ..self.limits
+        };
+        self.decode(num, &limits)
     }
 
     /// Every cross-reference section, the newest first.
@@ -406,12 +422,12 @@ impl Document {
         out
     }
 
-    /// `object`, or what it refers to when it is a reference to an object the walk read.
     /// `object`, or the object it refers to, as a number.
     pub(crate) fn number(&self, object: &Object) -> Option<f64> {
         self.resolve(object)?.number()
     }
 
+    /// `object`, or what it refers to when it is a reference to an object the walk read.
     pub(crate) fn resolve<'a>(&'a self, object: &'a Object) -> Option<&'a Object> {
         match object.value {
             Value::Reference(num, _) => match self.slots.get(&num) {
@@ -443,7 +459,54 @@ impl Document {
                 let stream = self.object_streams.get(&num).and_then(|s| s.as_ref().ok());
                 stream.map_or(&[][..], |s| s.data.as_slice())
             }
+            Buffer::Given(num) => self.given.get(&num).map_or(&[][..], Vec::as_slice),
         }
+    }
+
+    /// Indirect object `num`, to be changed.
+    pub(crate) fn object_mut(&mut self, num: u32) -> Option<&mut Object> {
+        self.forget(num);
+        match self.slots.get_mut(&num) {
+            Some(Slot::Loaded { object, .. }) => Some(object),
+            _ => None,
+        }
+    }
+
+    /// Add an indirect object; its number is one the file does not have.
+    pub(crate) fn insert(&mut self, object: Object) -> u32 {
+        // Nor may a reference that leads nowhere lead to it.
+        let dangling = self.dangling.iter().map(|(num, ..)| num);
+        let last = self
+            .slots
+            .keys()
+            .last()
+            .max(self.xref.entries.keys().last())
+            .max(dangling.max());
+        let num = last.map_or(1, |n| n.saturating_add(1));
+        self.slots.insert(
+            num,
+            Slot::Loaded {
+                object,
+                stream: None,
+                buffer: Buffer::Given(num),
+            },
+        );
+        num
+    }
+
+    /// Give object `num`, a dictionary, `data` as its stream data, encoded as its filters say.
+    pub(crate) fn set_data(&mut self, num: u32, data: Vec<u8>) {
+        self.forget(num);
+        if let Some(Slot::Loaded { stream, buffer, .. }) = self.slots.get_mut(&num) {
+            (*stream, *buffer) = (Some((0, data.len())), Buffer::Given(num));
+            self.given.insert(num, data);
+        }
+    }
+
+    /// Drop what is kept of stream `num` decoded.
+    fn forget(&mut self, num: u32) {
+        let cache = self.cache.get_mut().unwrap_or_else(PoisonError::into_inner);
+        cache.streams.remove(&num);
     }
 
     /// How many objects the cross-reference sections list as in use, reachable or not.
@@ -724,7 +787,7 @@ fn integer_at(buf: &[u8], xref: &Xref, reference: &Object, limits: &Limits) -> O
 
 fn location(buffer: Buffer) -> Vec<Location> {
     match buffer {
-        Buffer::File => Vec::new(),
+        Buffer::File | Buffer::Given(_) => Vec::new(),
         Buffer::ObjectStream(num) => vec![Location::Object(num, 0)],
     }
 }

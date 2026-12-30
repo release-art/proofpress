@@ -1266,6 +1266,13 @@ def _simple_fonts() -> dict[str, bytes]:
     out["font-truetype-modes"] = _shown(
         "3 Tr (A) Tj 0 Tr (AB) Tj", _font("TrueType", win, "/Flags 32", PROGRAMS["proof.ttf"])
     )
+    # A letter that is not ASCII in the name of a font, in UTF-8: one text is shown in, and one it is not.
+    plain = _font("TrueType", win, "/Flags 32", PROGRAMS["proof.ttf"])
+    accented = plain[6].replace("+Proof", "+Pr#C3#BCfung")
+    out["font-name-letters"] = _shown("(A) Tj", plain | {6: accented})
+    out["font-name-letters-unused"] = pdf(
+        page("BT /F 1 Tf (A) Tj ET", "/Font << /F 6 0 R /G 9 0 R >>", plain | {9: accented})
+    )
     t1 = PROGRAMS["proof.t1"]
     for name, (shown, entries, descriptor) in {
         "good": ("(AB) Tj", ab, "/Flags 32 /CharSet (/A/B)"),

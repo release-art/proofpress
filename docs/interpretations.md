@@ -8,7 +8,7 @@ licensed and are not quoted here.
 
 ## Reading files
 
-- A strict parser of our own: no repair, no decryption. Only file-level damage refuses a file. A damaged object or stream leaves a
+- A strict parser of our own: `verify` neither repairs nor deciphers (`repair` does, and writes a new file). Only file-level damage refuses a file. A damaged object or stream leaves a
   gap, the file still fails, and reading inside a stream stops at the first damage.
 - A duplicate dictionary key (ISO 32000-2 7.3.7) is a warning, `syntax.duplicate-key`: real files that print correctly carry them.
 - Verifying never uses the network. Reference data (the ICC characterization registry's reference names) is built in, with its
@@ -169,6 +169,9 @@ the same ones. Where the two differ, veraPDF wins. The rows below are readings a
 | A-Q22 | A `/ColorSpace` resource named after a device space | Replaces the device space in the page's own content. Nested content looks in its own resources, then takes the device space |
 | A-Q23 | Inherited and borrowed resources (6.2.2) | A device colour space is nobody's resource and never counts, whatever name led to it |
 | A-Q24 | Two keys that name one object | The one that Java's hash order puts first is judged |
+| A-Q25 | A font's name that is not UTF-8 (6.1.8) | Only the names of fonts text is shown in are judged. A letter outside ASCII, such as `ü`, fails even when it is written as UTF-8 |
+| A-Q26 | Line ends inside a string | Kept as they are, where ISO 32000-1 7.3.4.2 reads a CR, or CR and LF, as one LF. It shows where a string is compared with the metadata |
+| A-Q27 | A comment right behind an operator, as in `re%`; `EI` inside an inline image's data | veraPDF takes `re%` for one unknown operator, and may end the image at the first `EI`. Both then fail 6.2.2. Readers see neither, so `repair` changes only the spelling: a space before the `%`, and the length of the data in the image's dictionary |
 
 Fonts:
 
@@ -209,7 +212,6 @@ Where we knowingly differ from veraPDF:
   so 6.6.2.1 fails; veraPDF reads it and fails the property (6.6.2.3.1). Two real files show it.
 - **Fonts, not copied**: PostScript around the lists of a CMap, more than 256 codespace ranges, and the predefined CMaps
   `hayro-cmap` lacks (Adobe-\*-N, Adobe-KR-\*, 90pv-RKSJ-V, GBT-\*, GBTpc-\*, GB-H/V, UniAKR-\*, UniGB-UTF8/UTF32, KSCpc-EUC-V).
-  CFF widths can be a few hundredths of a unit off.
 - **The steps of A-Q17** can be a few bytes off, where a repeated run crosses the end of one.
 - **Certificates** in signatures are recognised by their outer structure.
 - **Embedded files** are followed 16 deep and within a budget of bytes; past that a file counts as not valid.
@@ -226,3 +228,24 @@ Where we knowingly differ from veraPDF:
   exponent). A copy that needs a damaged object is refused, naming it. An Identity `/Crypt` filter is dropped. A resource is kept
   when its name appears anywhere in the page's content, and all are kept when the content cannot be read through.
 - **`inspect`** reports a proof profile LittleCMS cannot read as its `contrast_error`, and a missing MediaBox as none.
+- **`repair --pdfx x4`** goes by the readings above, and by these where a clause leaves a choice (ISO 15930-7):
+  - **Printing condition** (6.4.2.1): the file's own PDF/X intent, else another of its intents with a CMYK `prtr` profile. "Custom" or an
+    empty identifier names no condition. Two that differ, or one that differs from the options, are refused.
+  - **CMYK in the printing condition's own profile** (6.4.3.3) becomes `DeviceCMYK`, and so does CMYK whose profile nobody can read.
+    Overprint mode 1 has no effect on CMYK with a profile (ISO 32000-1, 8.6.7), so it is set to 0 there. A file that uses it for both kinds of
+    CMYK is refused, since one graphics state may serve both.
+  - **RGB** is given sRGB by `DefaultRGB`, or the file's own `DefaultRGB`. Spot alternates, shadings and groups name it outright.
+    The colour table of an inline image cannot, so it moves to the resources.
+  - **Finished size** (6.12): `TrimBox`, else `ArtBox`, else the size given, centred in the crop box, else the bleed or crop box. Up to
+    0.25 mm beyond the sheet is taken for rounding; more is refused. Bleed and crop boxes are widened to hold it, never narrowed.
+  - **Annotations** (6.17): those that print are painted into the page by the algorithm of ISO 32000-1, 12.5.5, in their order and in their
+    layer. Links, pop-ups and those without the Print flag are removed, so a form field that does not print leaves no trace.
+  - **Actions** (6.18): a bookmark's `GoTo` becomes its `/Dest`, and that of a named destination the destination alone. All others go.
+  - **Private data marked as XMP** (6.10.6) that is not XMP loses the mark and stays.
+  - **Layers** (6.24): a reader prints the state in `/D`, so what a print event in `/AS` would switch is written there before `/AS` goes.
+  - **`Trapped`** (6.9): `True` only if the file says so in the document information or in XMP.
+  - **Document information** (6.10.2): what the XMP packet says too is removed from it, so the two cannot disagree.
+  - **Fonts** (6.5.1): one that shows text to be seen anywhere is embedded. veraPDF judges it as it is first used, so one that first sets
+    invisible text passes there.
+  - **Symbolic TrueType fonts** (6.5.4) keep one `cmap` subtable: (3, 0), else (1, 0), else the first.
+  - **JPEG 2000** (6.27): the first colour specification stays. An image that is not baseline is refused.

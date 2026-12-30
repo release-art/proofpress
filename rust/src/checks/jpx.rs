@@ -203,7 +203,8 @@ pub(super) fn device_cmyk(doc: &Document, check: &'static Check, clause: &str, w
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::common::jpx::tests::{boxed, codestream, colr, file, ihdr};
+    use crate::common::jpx::boxed;
+    use crate::common::jpx::tests::{codestream, colr, file, ihdr};
     use crate::document::test_pdf::classic;
     use crate::findings::Level;
     use crate::pipeline::Limits;

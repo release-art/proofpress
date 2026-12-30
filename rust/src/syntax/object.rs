@@ -83,6 +83,25 @@ impl Dict {
         self.entries.push((key, value));
     }
 
+    /// The value under `key`, to be changed.
+    pub(crate) fn get_mut(&mut self, key: &[u8]) -> Option<&mut Object> {
+        let at = self.position(key)?;
+        self.entries.get_mut(at).map(|(_, v)| v)
+    }
+
+    /// Every value, to be changed.
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut Object> {
+        self.entries.iter_mut().map(|(_, v)| v)
+    }
+
+    /// Put `value` under `key`, in place of what is there.
+    pub(crate) fn set(&mut self, key: &[u8], value: Object) {
+        match self.get_mut(key) {
+            Some(there) => *there = value,
+            None => self.push(key.to_vec(), value),
+        }
+    }
+
     /// Keep only the entries `keep` accepts.
     pub(crate) fn retain(&mut self, keep: impl FnMut(&(Vec<u8>, Object)) -> bool) {
         self.entries.retain(keep);
@@ -137,6 +156,17 @@ impl Value {
     }
 }
 
+/// A value made here, that no buffer holds.
+impl From<Value> for Object {
+    fn from(value: Value) -> Self {
+        Self {
+            value,
+            start: 0,
+            end: 0,
+        }
+    }
+}
+
 impl Object {
     pub(crate) fn integer(&self) -> Option<i64> {
         match self.value {
@@ -148,6 +178,14 @@ impl Object {
     /// An integer or a real, as f64.
     pub(crate) fn number(&self) -> Option<f64> {
         self.value.number()
+    }
+
+    /// The number of the object a reference is to.
+    pub(crate) fn reference(&self) -> Option<u32> {
+        match self.value {
+            Value::Reference(num, _) => Some(num),
+            _ => None,
+        }
     }
 
     pub(crate) fn name(&self) -> Option<&[u8]> {
@@ -202,13 +240,15 @@ enum Frame {
 
 /// Read one complete value from `parser`, noting defects into `notes`.
 pub(crate) fn read(parser: &mut Parser<'_>, notes: &mut Vec<Note>) -> Result<Read, Damage> {
-    read_from(&mut || parser.next(), notes)
+    let lenient = parser.is_lenient();
+    read_from(&mut || parser.next(), lenient, notes)
 }
 
 /// [`read`] from any source of events. The parser already refuses malformed sequences; another source gets the same
 /// refusals here, so this reader holds no state it cannot explain.
 fn read_from<'a>(
     next: &mut dyn FnMut() -> Result<Option<Located<'a>>, Damage>,
+    lenient: bool,
     notes: &mut Vec<Note>,
 ) -> Result<Read, Damage> {
     let mut stack: Vec<Frame> = Vec::new();
@@ -269,7 +309,7 @@ fn read_from<'a>(
             Event::Name(raw) => here(Value::Name(name_bytes(raw))),
             Event::String(form, raw) => {
                 let bytes = if form == Form::Literal {
-                    literal_bytes(raw)
+                    literal_bytes(raw, lenient)
                 } else {
                     hex_bytes(raw)
                 };
@@ -445,7 +485,7 @@ mod tests {
                 defect: None,
             }))
         };
-        read_from(&mut next, &mut Vec::new())
+        read_from(&mut next, false, &mut Vec::new())
     }
 
     #[test]

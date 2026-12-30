@@ -1,22 +1,22 @@
 //! The font layer of the model: fonts, their programs, `CMaps` and the glyphs shown.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use self::cmap::{CMap, Spans};
 use self::program::{Format, Program, ToGlyph};
-use super::cos::{Cos, latin1};
+use super::cos::{Cos, Name, latin1};
 use super::expr::Val;
-use super::graphics::{Mark, unicode_name};
+use super::graphics::Mark;
 use super::{Cx, Link, Node, Thing, interactive};
 use crate::common::encoding::Base;
 use crate::document::{Object, Value};
 use crate::syntax::lexer::{self, Kind, name_bytes};
 
-mod cmap;
-mod names;
-mod program;
+pub(crate) mod cmap;
+pub(crate) mod names;
+pub(crate) mod program;
 
 /// How long a chain of `/UseCMap` is followed.
 const CHAIN: usize = 16;
@@ -66,8 +66,9 @@ pub(crate) struct Shared<'a> {
     tables: RefCell<HashMap<TableKey, Rc<Table>>>,
     /// The fonts text was shown in so far, and the rendering modes.
     used: RefCell<HashSet<(Place, i64)>>,
-    /// The codes shown in each font, for the rules that are looked at last.
-    shown: RefCell<HashMap<Place, BTreeSet<i32>>>,
+    /// The codes shown in each font, each with whether it is ever shown to be seen: for the rules that are looked at
+    /// last, and for `repair`.
+    shown: RefCell<HashMap<Place, BTreeMap<i32, bool>>>,
     uses: Cell<u32>,
 }
 
@@ -407,12 +408,8 @@ impl Composite {
     }
 }
 
-/// The program of the font `own`, whose subtype is `kind`.
-#[expect(
-    clippy::option_option,
-    reason = "no program is not the same as one that cannot be read"
-)]
-fn program(cx: &Cx<'_>, own: &Cos<'_>, descriptor: Option<&Cos<'_>>) -> Option<Option<Rc<Program>>> {
+/// The program of the font `own`, and how it is read.
+fn program_file<'a>(own: &Cos<'a>, descriptor: Option<&Cos<'a>>) -> Option<(Cos<'a>, Format)> {
     let file = |key: &str| descriptor?.get(key).filter(Cos::is_stream);
     let kind = own.name_at("Subtype").unwrap_or_default();
     let compact = || {
@@ -433,7 +430,16 @@ fn program(cx: &Cx<'_>, own: &Cos<'_>, descriptor: Option<&Cos<'_>>) -> Option<O
         "TrueType" | "CIDFontType2" => file("FontFile2").map(|f| (f, Format::TrueType)),
         _ => None,
     };
-    let (file, format) = first.or_else(compact)?;
+    first.or_else(compact)
+}
+
+/// The program of the font `own`.
+#[expect(
+    clippy::option_option,
+    reason = "no program is not the same as one that cannot be read"
+)]
+fn program(cx: &Cx<'_>, own: &Cos<'_>, descriptor: Option<&Cos<'_>>) -> Option<Option<Rc<Program>>> {
+    let (file, format) = program_file(own, descriptor)?;
     let key = (file.num, format);
     if let Some(known) = cx.fonts.programs.borrow().get(&key) {
         return Some(known.clone());
@@ -652,6 +658,29 @@ impl<'a> Font<'a> {
         (name, present, width, self.stated(code))
     }
 
+    /// The glyph the TrueType program of a composite font has for `code`.
+    fn gid(&self, code: i32) -> Option<u16> {
+        let Some(Program::TrueType(program)) = self.parsed() else {
+            return None;
+        };
+        let font = self.composite.as_ref()?;
+        program::mapped(&font.to_glyph, font.cid(code))
+            .and_then(|gid| u16::try_from(gid).ok())
+            .filter(|gid| *gid < program.count)
+    }
+
+    /// The text of `code`, whose glyph has this name, as far as the file says it: not what the rules ask for.
+    fn text(&self, code: i32, name: Option<&str>) -> Option<String> {
+        let named = name.and_then(names::text);
+        let mapped = || match (&self.to_unicode, &self.composite) {
+            (ToUnicode::Map(map), _) => map.unicode(code),
+            (ToUnicode::Identity, _) => u32::try_from(code).ok().and_then(char::from_u32).map(String::from),
+            (ToUnicode::None, Some(font)) if !matches!(font.collection, Collection::Any) => font.unicode(code),
+            _ => None,
+        };
+        named.or_else(mapped).filter(|text| text != "\0")
+    }
+
     /// The text of `code`; a space where veraPDF knows there is one, and not which.
     fn unicode(&self, cx: &Cx<'a>, code: i32) -> Option<String> {
         let mapped = match &self.to_unicode {
@@ -707,7 +736,7 @@ impl<'a> Font<'a> {
                 .get(&self.place())
                 .into_iter()
                 .flatten()
-                .filter_map(|code| self.encoding.name(*code));
+                .filter_map(|(code, _)| self.encoding.name(*code));
             return !shown.any(|name| has(&name) && !listed.contains(&name));
         }
         let counted = |name: &&String| *name != ".notdef";
@@ -736,7 +765,7 @@ impl<'a> Font<'a> {
                 .get(&self.place())
                 .into_iter()
                 .flatten()
-                .map(|code| font.cid(*code));
+                .map(|(code, _)| font.cid(*code));
             return !shown.any(|cid| cid != 0 && program.has_cid(cid, map) && !listed(cid));
         }
         let end = i32::try_from(bytes.len() * 8).unwrap_or(i32::MAX);
@@ -827,9 +856,17 @@ impl<'a> Font<'a> {
                 .prop("cmap10Present", program.has_cmap(1, 0));
             out.push(node.link());
         }
-        out.extend(name.and_then(|n| unicode_name(&n)));
+        let name = name.and_then(|name| name.object.name().map(shown_name));
+        out.extend(name.map(|name| Rc::new(Name::new("CosUnicodeName", &name)) as Link<'a>));
         out
     }
+}
+
+/// The name of a font text is shown in, as veraPDF hands it to its check for UTF-8: decoded, and written as Latin-1 with `?`
+/// for what that has not, so that a name with a letter such as `ü` fails however it is written.
+pub(crate) fn shown_name(name: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(name);
+    text.chars().map(|c| u8::try_from(c).unwrap_or(b'?')).collect()
 }
 
 /// Whether a program states this width: veraPDF writes -1 where one states none.
@@ -1010,6 +1047,8 @@ pub(crate) fn glyphs<'a>(cx: &Cx<'a>, show: &Show<'a, '_>, met: &mut Met) -> Vec
     // Only text shown opens a program, and all of a content is read before its glyphs are looked at.
     if cx.fonts.used.borrow_mut().insert((font.place(), show.mode)) {
         show.font.opened.set(true);
+        // An empty string shows no code, and the rules ask for the font all the same.
+        cx.fonts.shown.borrow_mut().entry(font.place()).or_default();
     }
     let codes: Vec<i32> = match &font.composite {
         Some(composite) => {
@@ -1037,14 +1076,9 @@ pub(crate) fn glyphs<'a>(cx: &Cx<'a>, show: &Show<'a, '_>, met: &mut Met) -> Vec
         if !met.insert((show.font.id, show.mode, code, show.mark.is_some(), explained)) {
             continue;
         }
-        if cx.flavour.part == 1 {
-            cx.fonts
-                .shown
-                .borrow_mut()
-                .entry(font.place())
-                .or_default()
-                .insert(code);
-        }
+        let mut shown = cx.fonts.shown.borrow_mut();
+        *shown.entry(font.place()).or_default().entry(code).or_default() |= show.mode != 3;
+        drop(shown);
         // Outside marked content veraPDF looks at a glyph once in a document, for each place in the structure.
         let context = if show.mark.is_some() {
             format!("{} {explained}", show.font.id)
@@ -1113,6 +1147,102 @@ impl<'a> Node<'a> for Glyph<'a> {
     }
 }
 
+/// How a document uses a font, for `repair`.
+pub(crate) struct Used {
+    pub(crate) num: u32,
+    pub(crate) program: Option<Embedded>,
+    /// Whether it ever shows something to be seen, if only an empty string.
+    pub(crate) visible: bool,
+    pub(crate) codes: Vec<Shown>,
+}
+
+/// A font's program, as its dictionary gives it.
+pub(crate) struct Embedded {
+    /// The number of its stream.
+    pub(crate) num: u32,
+    pub(crate) format: Format,
+}
+
+/// A code a font shows.
+#[derive(Clone)]
+pub(crate) struct Shown {
+    pub(crate) code: i32,
+    /// The CID it stands for; 0 in a simple font.
+    pub(crate) cid: i32,
+    /// Whether it is ever shown to be seen.
+    pub(crate) visible: bool,
+    /// Its glyph's name, as far as the rules know it, and whether the program has that glyph.
+    pub(crate) name: Option<String>,
+    pub(crate) present: bool,
+    /// The name of its glyph in a program that has names, by the font's encoding or the program's own.
+    pub(crate) glyph: Option<String>,
+    /// The text it stands for, by its glyph's name or the font's `/ToUnicode`.
+    pub(crate) text: Option<String>,
+    /// The glyph readers show for it, by its index in the TrueType program of a composite font: `None` where the program has
+    /// none. In a simple font it takes more than the rules know of the program.
+    pub(crate) gid: Option<u16>,
+    /// Its width in the program, and in the font's dictionary.
+    pub(crate) width: f64,
+    pub(crate) stated: f64,
+}
+
+impl<'a> Shared<'a> {
+    /// Every font that shows something, and is an object of its own.
+    pub(crate) fn used(&self, cx: &Cx<'a>) -> Vec<Used> {
+        let fonts = self.fonts.borrow();
+        let shown = self.shown.borrow();
+        let none = BTreeMap::new();
+        let of = |(place, font): (&Place, &Rc<Font<'a>>)| {
+            let codes = shown.get(place).unwrap_or(&none);
+            let code = |(code, visible): (&i32, &bool)| {
+                let facts = font.facts(cx, *code);
+                let named = font.composite.is_none().then(|| font.encoding.name(*code)).flatten();
+                let own = || match font.parsed()? {
+                    Program::Named(program) => program.code(*code).map(|(name, _)| name.to_owned()),
+                    _ => None,
+                };
+                Shown {
+                    text: font.text(*code, named.as_deref()),
+                    glyph: named.or_else(own),
+                    code: *code,
+                    cid: font.composite.as_ref().map_or(0, |f| f.cid(*code)),
+                    visible: *visible,
+                    name: facts.name.clone(),
+                    present: facts.present,
+                    gid: font.gid(*code),
+                    width: facts.width,
+                    stated: facts.stated,
+                }
+            };
+            // A line end in a string is a line feed to readers, and to veraPDF what it is.
+            let fed = codes
+                .get(&13)
+                .filter(|_| font.composite.is_none() && !codes.contains_key(&10));
+            let file = font.own.and_then(|own| program_file(&own, font.descriptor.as_ref()));
+            Some(Used {
+                num: font.dict.num?,
+                visible: self
+                    .used
+                    .borrow()
+                    .iter()
+                    .any(|(used, mode)| used == place && *mode != 3),
+                program: file.map(|(file, format)| Embedded {
+                    num: file.num.unwrap_or_default(),
+                    format,
+                }),
+                codes: codes
+                    .iter()
+                    .chain(fed.map(|visible| (&10, visible)))
+                    .map(code)
+                    .collect(),
+            })
+        };
+        let mut out: Vec<Used> = fonts.iter().filter_map(of).collect();
+        out.sort_by_key(|font| font.num);
+        out
+    }
+}
+
 /// Whether marked content has an `/ActualText`: in its own properties or those around it, or in the structure element
 /// it belongs to.
 fn has_actual_text<'a>(cx: &Cx<'a>, mark: &Rc<Mark<'a>>, owner: &Cos<'a>) -> bool {
@@ -1132,22 +1262,22 @@ fn has_actual_text<'a>(cx: &Cx<'a>, mark: &Rc<Mark<'a>>, owner: &Cos<'a>) -> boo
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::super::{Flavour, graphics, verify};
     use super::*;
     use crate::document::Document;
     use crate::document::test_pdf::classic;
     use crate::pipeline::Limits;
 
-    const TTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof.ttf");
-    const MAC_TTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-mac.ttf");
-    const SYMBOL_TTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-symbol.ttf");
-    const T1: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof.t1");
-    const CFF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof.cff");
-    const CID_CFF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-cid.cff");
-    const CFF_OTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-cff.otf");
+    pub(crate) const TTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof.ttf");
+    pub(crate) const MAC_TTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-mac.ttf");
+    pub(crate) const SYMBOL_TTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-symbol.ttf");
+    pub(crate) const T1: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof.t1");
+    pub(crate) const CFF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof.cff");
+    pub(crate) const CID_CFF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-cid.cff");
+    pub(crate) const CFF_OTF: &[u8] = include_bytes!("../../../tests/fixtures/fonts/proof-cff.otf");
 
-    type Objects = Vec<(u32, Vec<u8>)>;
+    pub(crate) type Objects = Vec<(u32, Vec<u8>)>;
 
     fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
         let head = format!("<< /Length {} {dict} >>\nstream\n", data.len());
@@ -1155,7 +1285,7 @@ mod tests {
     }
 
     /// A page with the fonts `/F`, object 5, and `/G`, object 15, showing `content`.
-    fn page(content: &str, fonts: Objects) -> Vec<u8> {
+    pub(crate) fn page(content: &str, fonts: Objects) -> Vec<u8> {
         document("", "", content, fonts)
     }
 
@@ -1198,7 +1328,13 @@ mod tests {
 
     /// A simple font as object 5, its descriptor and its program as the two after it; `file` is the program's key and
     /// its stream's own entries.
-    fn simple_font(kind: &str, entries: &str, descriptor: &str, file: (&str, &str), program: &[u8]) -> Objects {
+    pub(crate) fn simple_font(
+        kind: &str,
+        entries: &str,
+        descriptor: &str,
+        file: (&str, &str),
+        program: &[u8],
+    ) -> Objects {
         let base = "/Type /Font /BaseFont /ABCDEF+Proof /FontDescriptor 6 0 R";
         vec![
             (5, format!("<< {base} /Subtype /{kind} {entries} >>").into_bytes()),
@@ -1214,10 +1350,10 @@ mod tests {
         ]
     }
 
-    const WIDE: &str = "/FirstChar 65 /LastChar 66 /Widths [600 600]";
-    const AB: &str = "/FirstChar 65 /LastChar 66 /Widths [600 700]";
+    pub(crate) const WIDE: &str = "/FirstChar 65 /LastChar 66 /Widths [600 600]";
+    pub(crate) const AB: &str = "/FirstChar 65 /LastChar 66 /Widths [600 700]";
 
-    fn truetype(entries: &str, descriptor: &str, program: &[u8]) -> Objects {
+    pub(crate) fn truetype(entries: &str, descriptor: &str, program: &[u8]) -> Objects {
         simple_font("TrueType", entries, descriptor, ("FontFile2", ""), program)
     }
 
@@ -1236,7 +1372,7 @@ mod tests {
     }
 
     /// A Type 0 font as object 5, its descendant as object 8, and the descriptor and the program of that.
-    fn composite(
+    pub(crate) fn composite(
         encoding: &str,
         kind: &str,
         own: &str,
@@ -1254,7 +1390,7 @@ mod tests {
         objects
     }
 
-    const IDENTITY: &str = "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>";
+    pub(crate) const IDENTITY: &str = "/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>";
 
     fn cid_truetype(encoding: &str, own: &str, descriptor: &str) -> Objects {
         let own = format!("{IDENTITY} {own}");
@@ -1281,7 +1417,7 @@ mod tests {
     }
 
     /// A `CMap` with two-byte codes and these lists.
-    fn cmap(dict: &str, lists: &str) -> Vec<u8> {
+    pub(crate) fn cmap(dict: &str, lists: &str) -> Vec<u8> {
         let space = "1 begincodespacerange <0000> <FFFF> endcodespacerange";
         stream(
             dict,

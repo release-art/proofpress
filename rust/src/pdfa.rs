@@ -9,21 +9,21 @@ use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
-use crate::document::Document;
+use crate::document::{Document, Object};
 use crate::findings::{Finding, PDFA};
 use crate::pipeline::Limits;
 
 use cos::Cos;
 use expr::{Expr, Val};
 
-mod colour;
-mod cos;
-mod doc;
+pub(crate) mod colour;
+pub(crate) mod cos;
+pub(crate) mod doc;
 mod expr;
-mod fonts;
+pub(crate) mod fonts;
 mod graphics;
 mod interactive;
-mod xmp;
+pub(crate) mod xmp;
 
 /// A PDF/A part and conformance level.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -428,12 +428,47 @@ pub fn verify(bytes: &[u8], flavour: Flavour, limits: &Limits) -> Vec<Finding> {
         ..*limits
     };
     match Document::open_all(bytes, &limits) {
-        Ok(doc) => {
-            let budget = Rc::new(Cell::new(limits.decoded_bytes));
-            judge(&Cx::new(&doc, flavour, &graphics::Kept::default(), 0, budget))
-        }
+        Ok(doc) => survey(&doc, flavour).findings,
         Err(refused) => vec![error(flavour, &format!("cannot be judged: {}", refused.message))],
     }
+}
+
+/// What a run over a document found, for `repair`, which mends it.
+#[derive(Default)]
+pub(crate) struct Survey {
+    pub(crate) findings: Vec<Finding>,
+    /// The rules that failed, as `6.2.8-3`.
+    pub(crate) rules: HashSet<String>,
+    /// The contents that use resources they do not have themselves.
+    pub(crate) borrowed: Vec<Borrowed>,
+}
+
+/// The resources a content uses that only its page has.
+pub(crate) struct Borrowed {
+    /// The page, form, pattern or font whose content it is.
+    pub(crate) owner: u32,
+    /// Each one's category, name and value.
+    pub(crate) entries: Vec<(Vec<u8>, Vec<u8>, Object)>,
+}
+
+/// Judge `doc`, and say where what it breaks is.
+pub(crate) fn survey(doc: &Document, flavour: Flavour) -> Survey {
+    let kept = graphics::Kept::default();
+    let cx = Cx::new(doc, flavour, &kept, 0, Rc::new(Cell::new(doc.limits().decoded_bytes)));
+    let (findings, rules) = judge(&cx);
+    Survey {
+        findings,
+        rules,
+        borrowed: cx.graphics.borrowed(),
+    }
+}
+
+/// The fonts `doc` shows text in, as the rules see them.
+pub(crate) fn fonts_used(doc: &Document, flavour: Flavour) -> Vec<fonts::Used> {
+    let kept = graphics::Kept::default();
+    let cx = Cx::new(doc, flavour, &kept, 0, Rc::new(Cell::new(doc.limits().decoded_bytes)));
+    let _ = judge(&cx);
+    cx.fonts.used(&cx)
 }
 
 /// Whether `bytes`, embedded in the document of `cx`, is a PDF that is valid in the flavour it claims, one of `allowed`.
@@ -447,20 +482,32 @@ fn embedded_is_valid(cx: &Cx<'_>, bytes: &[u8], allowed: &[&str]) -> bool {
             .and_then(|name| Flavour::from_name(&name))
             .is_some_and(|flavour| {
                 let kept = graphics::Kept::default();
-                judge(&Cx::new(&doc, flavour, &kept, cx.depth + 1, cx.budget.clone())).is_empty()
+                judge(&Cx::new(&doc, flavour, &kept, cx.depth + 1, cx.budget.clone()))
+                    .0
+                    .is_empty()
             })
     })
+}
+
+/// Whether nothing the packet of `stream` holds, the catalog's when `main`, breaks a rule of `flavour`.
+fn packet_is_valid(doc: &Document, flavour: Flavour, stream: Cos<'_>, main: bool) -> bool {
+    let kept = graphics::Kept::default();
+    let cx = Cx::new(doc, flavour, &kept, 0, Rc::new(Cell::new(doc.limits().decoded_bytes)));
+    let profile = profile(flavour.profile);
+    let outcome = xmp::package(&cx, stream, main).map(|node| Run::new(&profile).walk(node, &cx));
+    outcome.is_none_or(|o| o.failed.is_empty() && o.missing.is_empty())
 }
 
 fn error(flavour: Flavour, message: &str) -> Finding {
     Finding::new(PDFA, format!("PDF/A-{} {message}", flavour.name))
 }
 
-/// Every way an open document fails the flavour of `cx`.
-fn judge(cx: &Cx<'_>) -> Vec<Finding> {
+/// Every way an open document fails the flavour of `cx`, and the rules that failed.
+fn judge(cx: &Cx<'_>) -> (Vec<Finding>, HashSet<String>) {
     // veraPDF cannot read a file without pages.
     if cx.doc.pages().is_empty() {
-        return vec![error(cx.flavour, "cannot be judged: the file has no pages")];
+        let none = error(cx.flavour, "cannot be judged: the file has no pages");
+        return (vec![none], HashSet::new());
     }
     if cx.flavour.part == 3 {
         interactive::associated_files(cx);
@@ -468,8 +515,12 @@ fn judge(cx: &Cx<'_>) -> Vec<Finding> {
     let profile = profile(cx.flavour.profile);
     let outcome = Run::new(&profile).walk(Rc::new(cos::Root), cx);
     let mut out: Vec<Finding> = Vec::new();
+    let id = |rule: &Rule| format!("{}-{}", rule.id.0, rule.id.1);
+    let failed = profile.rules.iter().enumerate();
+    let failed = failed.filter(|(place, _)| outcome.failed.contains_key(place));
+    let rules = failed.map(|(_, rule)| id(rule)).collect();
     for (place, rule) in profile.rules.iter().enumerate() {
-        let name = format!("{}-{}: {}", rule.id.0, rule.id.1, rule.description);
+        let name = format!("{}: {}", id(rule), rule.description);
         if let Some(failure) = outcome.failed.get(&place) {
             // 6.2.4.3 is "a device colour space needs an output intent"; its message names the symptom, not the fix.
             let hint = if failure.message.to_lowercase().contains("output intent") && rule.id.0 == "6.2.4.3" {
@@ -489,7 +540,7 @@ fn judge(cx: &Cx<'_>) -> Vec<Finding> {
             "cannot be confirmed: an object of the file cannot be read",
         ));
     }
-    out
+    (out, rules)
 }
 
 #[cfg(test)]
@@ -601,6 +652,9 @@ mod tests {
             "/A [/Separation /X /DeviceGray 7 0 R]",
             "/A [/Separation /X /Y 7 0 R] /B [/Separation /X /Z 7 0 R]",
             "/DefaultGray /A /A /DeviceGray",
+            "/A [/Indexed /A 1 <0000>]",
+            "/DefaultGray [/DeviceN [/X /Y] /DeviceGray 7 0 R << /Colorants << /X [/Separation /X /DeviceGray 7 0 R] \
+             /Y [/Separation /Y /DeviceGray 7 0 R] >> >>]",
             "/A [/Separation /X /DeviceGray << /Y [99 0 R] >>] /B [/Separation /X /DeviceGray << /Y [99 0 R] >>]",
         ] {
             assert!(!spaces(loops).is_empty(), "{loops}");

@@ -104,26 +104,39 @@ ExcludeOpt = typing.Annotated[
 QuietOpt = typing.Annotated[bool, typer.Option("--quiet", help="Print nothing; report by exit code only (for CI).")]
 
 
-@pdf_app.command(
-    "verify",
-    context_settings={"allow_extra_args": True, "ignore_unknown_options": True, "help_option_names": []},
-    add_help_option=False,
-)
-def verify_cmd(ctx: typer.Context) -> None:
-    """Verify each PDF: its PDF/X level, the print checks and, when asked, PDF/A and peak ink (see verify --help).
+# The Rust core parses these commands' options, --help among them.
+_CORE_OPTIONS = {"allow_extra_args": True, "ignore_unknown_options": True, "help_option_names": []}
 
-    The command is the Rust core's: its options, config file and reports are documented by ``proof-pdf verify --help``.
-    """
+
+def _run_core(ctx: typer.Context, command: str) -> typing.NoReturn:
     params = ctx.parent.params if ctx.parent else {}
     argv = ["proof-pdf"]
     if params.get("config"):
         argv += ["--config", str(params["config"])]
     if params.get("profile"):
         argv += ["--profile", params["profile"]]
-    code, out, err = _core.run([*argv, "verify", *ctx.args], sys.stdout.isatty())
+    code, out, err = _core.run([*argv, command, *ctx.args], sys.stdout.isatty())
     typer.echo(out, nl=False)
     typer.echo(err, nl=False, err=True)
     raise typer.Exit(code)
+
+
+@pdf_app.command("verify", context_settings=_CORE_OPTIONS, add_help_option=False)
+def verify_cmd(ctx: typer.Context) -> None:
+    """Verify each PDF: its PDF/X level, the print checks and, when asked, PDF/A and peak ink (see verify --help).
+
+    The command is the Rust core's: its options, config file and reports are documented by ``proof-pdf verify --help``.
+    """
+    _run_core(ctx, "verify")
+
+
+@pdf_app.command("repair", context_settings=_CORE_OPTIONS, add_help_option=False)
+def repair_cmd(ctx: typer.Context) -> None:
+    """Make a valid PDF/A of a PDF, and PDF/X-4 with --pdfx x4, in a new file, or say why not (see repair --help).
+
+    The command is the Rust core's: its options and reports are documented by ``proof-pdf repair --help``.
+    """
+    _run_core(ctx, "repair")
 
 
 @pdf_app.command("inspect")

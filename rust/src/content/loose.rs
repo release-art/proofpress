@@ -2,44 +2,68 @@
 //! an operator, a stray `]` ends the content, and damage inside an array, a dictionary or an inline image leaves the
 //! content with nothing at all. The checks of what is printed use [`super::read`], which guesses nothing.
 
-use super::{OPERATORS, spelled_out};
+use std::ops::Range;
+
+use super::{OPERATORS, image_data, spelled_out};
 use crate::document::{Dict, Object, Value};
+use crate::pipeline::Limits;
 use crate::syntax::{self, Mode, Parser, Read};
 
 /// What a content holds, in order.
 pub(crate) enum Loose {
     /// An operator, known or not, and the operands before it.
     Op(Vec<u8>, Vec<Object>),
-    /// An inline image's dictionary, with the abbreviated keys spelled out.
-    Image(Dict),
+    /// An inline image's dictionary, with the abbreviated keys spelled out, and how long its data is where veraPDF would
+    /// not end it there.
+    Image(Dict, Option<usize>),
 }
 
 /// Read `streams`, the decoded data of one content in order, with arrays and dictionaries nested up to `nesting` deep.
 pub(crate) fn read_loosely(streams: &[&[u8]], nesting: usize) -> Vec<Loose> {
-    let data = streams.join(&b'\r');
+    let items = placed(&streams.join(&b'\r'), nesting, None);
+    items.into_iter().map(|(_, item)| item).collect()
+}
+
+/// [`read_loosely`] for one content, and where each item is, its operands included. An inline image's place ends where
+/// its data starts, after `ID`. Where veraPDF alone reads something else, this is what readers read: a comment ends an
+/// operator, and an inline image is as long as its dictionary tells.
+pub(crate) fn read_placed(data: &[u8], limits: &Limits) -> Vec<(Range<usize>, Loose)> {
+    placed(data, limits.nesting, Some(limits))
+}
+
+fn placed(data: &[u8], nesting: usize, readers: Option<&Limits>) -> Vec<(Range<usize>, Loose)> {
     let mut reader = Reader {
-        data: &data,
+        data,
         at: 0,
         nesting,
+        readers,
         given: 0,
+        body: 0,
     };
     let mut items = Vec::new();
     let mut operands = Vec::new();
+    let mut start = 0;
     loop {
+        reader.at = syntax::skip(data, reader.at);
+        if operands.is_empty() {
+            start = reader.at;
+        }
         match reader.step() {
             Step::Value(value) => operands.push(value),
             Step::Op(b"BI") => {
-                let Some(dict) = reader.image() else {
+                let Some((dict, len)) = reader.image() else {
                     return Vec::new();
                 };
                 operands.clear();
-                items.push(Loose::Image(dict));
+                items.push((start..reader.body, Loose::Image(dict, len)));
             }
             Step::Op(word) => {
+                let end = reader.at;
                 if word == b"ID" {
                     reader.skip_data();
                 }
-                items.push(Loose::Op(word.to_vec(), std::mem::take(&mut operands)));
+                let op = Loose::Op(word.to_vec(), std::mem::take(&mut operands));
+                items.push((start..end, op));
             }
             Step::End => return items,
             Step::Damage => return Vec::new(),
@@ -60,8 +84,12 @@ struct Reader<'a> {
     data: &'a [u8],
     at: usize,
     nesting: usize,
+    /// Set to read as readers do.
+    readers: Option<&'a Limits>,
     /// The length the last inline image states, or 0.
     given: usize,
+    /// Where the last inline image's data starts.
+    body: usize,
 }
 
 impl<'a> Reader<'a> {
@@ -88,10 +116,14 @@ impl<'a> Reader<'a> {
             _ => {
                 // `d0` and `d1` are the operators a digit is part of.
                 let mut last = 0;
+                let comments = self.readers.is_some();
                 until(rest.iter().position(|&b| {
                     let digit = b.is_ascii_digit() && !(last == b'd' && matches!(b, b'0' | b'1'));
                     last = b;
-                    digit || syntax::is_white(b) || matches!(b, b'[' | b']' | b'<' | b'(' | b'/')
+                    digit
+                        || syntax::is_white(b)
+                        || matches!(b, b'[' | b']' | b'<' | b'(' | b'/')
+                        || (comments && b == b'%')
                 }))
             }
         };
@@ -109,8 +141,8 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// An inline image from after its `BI`: its dictionary, with its data and `EI` passed over.
-    fn image(&mut self) -> Option<Dict> {
+    /// An inline image from after its `BI`, as in [`Loose::Image`], with its data and `EI` passed over.
+    fn image(&mut self) -> Option<(Dict, Option<usize>)> {
         let mut dict = Dict::default();
         loop {
             match self.step() {
@@ -128,8 +160,25 @@ impl<'a> Reader<'a> {
         }
         let given = dict.get(b"Length").and_then(Object::integer);
         self.given = given.and_then(|l| usize::try_from(l).ok()).unwrap_or(0);
+        self.body = self.at;
         self.skip_data();
-        Some(dict)
+        let read = self.readers.and_then(|limits| self.measured(&dict, limits));
+        let len = read.filter(|(end, _)| *end != self.at).map(|(end, len)| {
+            self.at = end;
+            len
+        });
+        Some((dict, len))
+    }
+
+    /// Where the last inline image ends, `EI` included, and how long its data is, when its dictionary tells.
+    fn measured(&self, dict: &Dict, limits: &Limits) -> Option<(usize, usize)> {
+        // How many colours a space from the resources has is what makes the data end at an `EI`.
+        let most = if dict.get(b"Filter").is_some() { 1 } else { 32 };
+        (1..=most).find_map(|colours| {
+            let mut parser = Parser::new(self.data, self.body, Mode::Content, self.nesting);
+            let (_, len) = image_data(&mut parser, dict, self.data, limits, &|_| Some(colours)).ok()?;
+            Some((parser.position(), len))
+        })
     }
 
     /// Pass over an inline image's data, from after `ID`: up to an `EI` with white space after it that an unknown
@@ -161,7 +210,7 @@ mod tests {
         let items = read_loosely(&[data.as_bytes()], 8);
         let shown = items.iter().map(|item| match item {
             Loose::Op(name, operands) => format!("{}/{}", String::from_utf8_lossy(name), operands.len()),
-            Loose::Image(dict) => format!("image/{}", dict.entries().len()),
+            Loose::Image(dict, _) => format!("image/{}", dict.entries().len()),
         });
         shown.collect::<Vec<_>>().join(" ")
     }
@@ -189,6 +238,27 @@ mod tests {
         }
         let split = read_loosely(&[b"1 0 0 r", b"g"], 8);
         assert_eq!(split.len(), 2, "a token does not go on in the next stream");
+    }
+
+    #[test]
+    fn where_readers_read_something_else() {
+        let read = |data: &str| -> Vec<(String, Option<usize>)> {
+            let items = read_placed(data.as_bytes(), &Limits::default());
+            let shown = items.into_iter().map(|(place, item)| match item {
+                Loose::Op(..) => (data.get(place).unwrap().to_owned(), None),
+                Loose::Image(_, len) => ("image".to_owned(), len),
+            });
+            shown.collect()
+        };
+        let op = |text: &str| (text.to_owned(), None);
+        let image = |len| ("image".to_owned(), len);
+        assert_eq!(read("0 g%c 5 w\n1 w"), [op("0 g"), op("1 w")]);
+        // Data with an `EI` in it that an operator follows, in a space of the reader's own, one of the resources, unknown.
+        let with = |entries: &str| read(&format!("BI /W 2 /H 1 /BPC 8 {entries} ID  EI Q  EI q"));
+        assert_eq!(with("/CS /RGB"), [image(Some(6)), op("q")]);
+        assert_eq!(with("/CS /Own"), [image(Some(6)), op("q")]);
+        assert_eq!(with("/CS /G"), [image(None), op("Q"), op("EI"), op("q")]);
+        assert_eq!(read("BI /F /AHx ID 00> EI q"), [image(None), op("q")]);
     }
 
     #[test]

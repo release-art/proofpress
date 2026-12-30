@@ -154,7 +154,12 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// The parser; when `lenient`, reading past hex strings with a bad digit and keywords as a dictionary's values.
+    pub(crate) fn is_lenient(&self) -> bool {
+        self.lenient
+    }
+
+    /// The parser; when `lenient`, reading as veraPDF does: past hex strings with a bad digit and keywords as a dictionary's
+    /// values, and with the line ends in strings as they are.
     pub(crate) fn lenient(mut self, lenient: bool) -> Self {
         self.lenient = lenient;
         self

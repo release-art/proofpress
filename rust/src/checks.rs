@@ -36,6 +36,8 @@ mod x4;
 mod x4p;
 mod x5g;
 
+pub(crate) use intent::registered;
+
 use crate::document::Document;
 use crate::findings::{
     self as f, Check, CheckResult, Clause, FILE_ENCRYPTED, Finding, INTERNAL, Level, Outcome, Report, Severity, Status,

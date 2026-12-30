@@ -5,6 +5,11 @@ Built in
   veraPDF validation profiles (rust/profiles/)  CC-BY-4.0  Copyright veraPDF Consortium
                https://github.com/veraPDF/veraPDF-validation-profiles, unchanged. The code that evaluates them is
                proof-pdf's own.
+  Foxit fonts (from the hayro-font crate)       BSD-3-Clause  Copyright PDFium Authors
+               The stand-ins `repair` embeds for Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats.
+  CGATS001Compat-v2-micro.icc (rust/src/repair/)  CC0-1.0  saucecontrol
+               https://github.com/saucecontrol/Compact-ICC-Profiles, unchanged. What `repair` embeds for CMYK that names no
+               profile, unless it is given one.
 
 Python dependencies (installed by pip)
   Typer     MIT
@@ -19,3 +24,32 @@ Python package. Install them yourself, or use the project's Docker image.
 Docker images (releaseart/lualatex, releaseart/full) additionally contain
   TeX Live 2025   mixed free licences (LuaTeX GPL-2.0-or-later; most packages LPPL-1.3c)  https://tug.org/texlive
   Debian          GPL, LGPL, MIT and others; sources via `apt-get source <package>`
+
+The licence of the Foxit fonts
+  Copyright 2014 PDFium Authors. All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are
+  met:
+
+  * Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above
+  copyright notice, this list of conditions and the following disclaimer
+  in the documentation and/or other materials provided with the
+  distribution.
+  * Neither the name of Google Inc. nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

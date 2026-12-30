@@ -33,6 +33,32 @@ def _verify(runner, *args: object):
     return runner.invoke(cli.pdf_app, ["verify", *map(str, args)])
 
 
+class TestRepairCommand:
+    def test_the_result_is_a_new_file_that_is_valid_pdfa(self, runner, tmp_path):
+        output = tmp_path / "made.pdf"
+        result = runner.invoke(cli.pdf_app, ["repair", GOOD, "--output", str(output), "--json"])
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["ok"]
+        assert _verify(runner, output, "--no-pdfx", "--pdfa", "--flavour", "2b").exit_code == 0
+
+    def test_a_file_for_print_is_pdfx_and_pdfa(self, runner, tmp_path):
+        output = tmp_path / "made.pdf"
+        result = runner.invoke(cli.pdf_app, ["repair", GOOD, "--output", str(output), "--pdfx", "x4"])
+        assert result.exit_code == 0, result.output
+        assert _verify(runner, output, "--pdfx", "x4", "--pdfa", "--flavour", "2b").exit_code == 0
+
+    def test_a_refused_file_exits_one_and_writes_nothing(self, runner, tmp_path):
+        output = tmp_path / "made.pdf"
+        source = PDFS.parent / "pdfa" / "operators.pdf"
+        result = runner.invoke(cli.pdf_app, ["repair", str(source), "--output", str(output)])
+        assert (result.exit_code, output.exists()) == (1, False), result.output
+
+    def test_help_comes_from_the_command(self, runner):
+        result = runner.invoke(cli.pdf_app, ["repair", "--help"])
+        assert result.exit_code == 0
+        assert "--flavour" in result.stdout
+
+
 class TestVerifyCommand:
     def test_a_conforming_file_exits_zero(self, runner):
         result = _verify(runner, GOOD)

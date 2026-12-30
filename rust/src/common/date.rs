@@ -17,6 +17,33 @@ pub(crate) struct Date {
 }
 
 impl Date {
+    /// This second, in UTC.
+    pub(crate) fn now() -> Self {
+        let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        Self::from_seconds(since.map_or(0, |s| i64::try_from(s.as_secs()).unwrap_or(0)))
+    }
+
+    /// The date `seconds` after 1970-01-01, in UTC (H. Hinnant's `civil_from_days`).
+    fn from_seconds(seconds: i64) -> Self {
+        let (days, second) = (seconds.div_euclid(86_400) + 719_468, seconds.rem_euclid(86_400));
+        let (era, doe) = (days.div_euclid(146_097), days.rem_euclid(146_097));
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let month = if mp < 10 { mp + 3 } else { mp - 9 };
+        // Each is far below 256.
+        let small = |n: i64| u8::try_from(n).unwrap_or(0);
+        Self {
+            year: yoe + era * 400 + i64::from(month <= 2),
+            month: small(month),
+            day: small(doy - (153 * mp + 2) / 5 + 1),
+            hour: small(second / 3600),
+            minute: small(second / 60 % 60),
+            second: small(second % 60),
+            zone: Some(0),
+        }
+    }
+
     /// Seconds since 1970-01-01, in UTC when the zone is known.
     fn seconds(&self) -> i64 {
         let days = days_from_civil(self.year, self.month, self.day);
@@ -32,6 +59,22 @@ impl Date {
             (None, None) => self == other,
             _ => false,
         }
+    }
+
+    /// The date as XMP writes it.
+    pub(crate) fn xmp(&self) -> String {
+        let zone = match self.zone {
+            None => String::new(),
+            Some(0) => "Z".to_owned(),
+            Some(m) => {
+                let sign = if m < 0 { '-' } else { '+' };
+                format!("{sign}{:02}:{:02}", m.abs() / 60, m.abs() % 60)
+            }
+        };
+        format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{zone}",
+            self.year, self.month, self.day, self.hour, self.minute, self.second
+        )
     }
 
     fn checked(self) -> Option<Self> {
@@ -212,6 +255,20 @@ mod tests {
 
     fn same(pdf: &str, xmp: &str) -> bool {
         parse_pdf(pdf).unwrap().same_instant(&parse_xmp(xmp).unwrap())
+    }
+
+    #[test]
+    fn dates_from_seconds() {
+        for (seconds, date) in [
+            (0, "1970-01-01T00:00:00Z"),
+            (951_782_400, "2000-02-29T00:00:00Z"),
+            (1_798_588_799, "2026-12-29T23:59:59Z"),
+            (-1, "1969-12-31T23:59:59Z"),
+        ] {
+            assert_eq!(Date::from_seconds(seconds), parse_xmp(date).unwrap());
+            assert_eq!(Date::from_seconds(seconds).seconds(), seconds);
+        }
+        assert!(Date::now().seconds() > 1_790_000_000);
     }
 
     #[test]
