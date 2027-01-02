@@ -386,6 +386,10 @@ fn what_is_not_a_line_is_refused() {
         ("BI /W 1 /H 1 /BPC 8 /CS /Cut ID x EI", "an image is painted in a:cut"),
         ("/Cut cs BI /W 1 /H 1 /IM true ID x EI", "an image is painted in a:cut"),
         (
+            "/Cut CS 1 1 m 2 2 l S BI /W 1 /H 1 /BPC 8 /CS [/I /Cut 0 <ff>] ID x EI",
+            "an image is painted in a:cut",
+        ),
+        (
             "/Sh sh",
             "page 1: a shading is painted in a:cut, which is for lines only",
         ),
@@ -475,6 +479,14 @@ fn what_no_page_draws_is_refused() {
         let why = why(&one(drawn, "/XObject << /Unused 21 0 R >>", &[&form]));
         assert!(why.contains(reason), "{own} {}: {why}", String::from_utf8_lossy(data));
     }
+    // A form that does not say it is one, which no reader has to draw.
+    let bare = stream(&format!("/BBox [0 0 9 9] {}", resources("")), drawn.as_bytes());
+    let said = why(&one(
+        "/Cut CS 1 1 m 2 2 l S /Fm Do",
+        "/XObject << /Fm 21 0 R >>",
+        &[&bare],
+    ));
+    assert!(said.contains(elsewhere), "{said}");
     // A glyph, and a form that is drawn whose content ends early.
     let font = format!(
         "<< /Type /Font /Subtype /Type3 /CharProcs << /a 22 0 R /b 9 >> {} >>",
@@ -501,6 +513,52 @@ fn what_no_page_draws_is_refused() {
         said.starts_with("page 2 names the colour space of one of the inks"),
         "{said}"
     );
+}
+
+/// Every line in the inks comes out, or nothing does.
+#[test]
+fn no_line_is_lost_without_a_word() {
+    let forms: Vec<Vec<u8>> = (21..=121)
+        .map(|num| {
+            let own = format!(
+                "/Subtype /Form /BBox [0 0 99 99] /Resources << /XObject << /Fm {} 0 R >> >>",
+                num + 1
+            );
+            stream(&own, b"1 1 m 9 9 l S /Fm Do")
+        })
+        .collect();
+    let more: Vec<&[u8]> = forms.iter().map(Vec::as_slice).collect();
+    let deep = one("/Cut CS /Fm Do", "/XObject << /Fm 21 0 R >>", &more);
+    assert_eq!(
+        why(&deep),
+        "page 1: forms are nested too deep to follow, so lines may be missed"
+    );
+    let found = |at: usize| Found {
+        lines: Lines {
+            page: 1,
+            ink: 1,
+            tint: 1.0,
+            width: 1.0,
+            dash: (Vec::new(), 0.0),
+            outlines: Vec::new(),
+        },
+        matrix: IDENTITY,
+        stream: 20,
+        at,
+    };
+    let point = Outline {
+        start: [1.0, 1.0],
+        pieces: Vec::new(),
+        closed: false,
+    };
+    let paths = Paths::from([((20, 5), vec![point]), ((20, 6), Vec::new())]);
+    assert_eq!(
+        lost(&[found(5), found(6), found(7)], &paths, &inks()),
+        ["page 1: a line in a:cut could not be taken out (the first of 2)"]
+    );
+    // Single points in one path are passed over, however far apart.
+    let points = taken(&one("/Cut CS 1 1 m 1 1 l 9 9 m 9 9 l S", "", &[]));
+    assert_eq!((points.count(1), points.ignored), ((0, 0), 2));
 }
 
 #[test]

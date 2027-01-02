@@ -1466,7 +1466,7 @@ impl Walker<'_> {
     }
 
     /// An inline image's colour space: abbreviated names (8.9.7, Table 93) spelled out, in an array too, or a
-    /// resource.
+    /// resource, which the base of an `Indexed` one may be as well.
     fn inline_space(&self, resources: Option<&Dict>, space: &Object) -> Option<Object> {
         let spelled = |name: &[u8]| -> Option<&'static [u8]> {
             match name {
@@ -1488,15 +1488,22 @@ impl Walker<'_> {
                 None if matches!(name.as_slice(), b"DeviceGray" | b"DeviceRGB" | b"DeviceCMYK") => Some(space.clone()),
                 None => resource(self.doc, resources, b"ColorSpace", name).cloned(),
             },
-            Value::Array(items) => Some(Object {
-                value: Value::Array(
-                    items
-                        .iter()
-                        .map(|item| item.name().and_then(spelled).map_or_else(|| item.clone(), named))
-                        .collect(),
-                ),
-                ..space.clone()
-            }),
+            Value::Array(items) => {
+                let mut items: Vec<Object> = items
+                    .iter()
+                    .map(|item| item.name().and_then(spelled).map_or_else(|| item.clone(), named))
+                    .collect();
+                if let [head, base, ..] = items.as_mut_slice()
+                    && head.name() == Some(b"Indexed")
+                    && let Some(found) = self.inline_space(resources, base)
+                {
+                    *base = found;
+                }
+                Some(Object {
+                    value: Value::Array(items),
+                    ..space.clone()
+                })
+            }
             _ => Some(space.clone()),
         }
     }
@@ -2271,9 +2278,11 @@ mod tests {
 
     #[test]
     fn inline_spaces_spots_and_soft_masks() {
-        let resources = "<< /XObject << /S 5 0 R >> /ColorSpace << /G [/Separation /Gold /DeviceCMYK << >>] >> >>";
+        let resources = "<< /XObject << /S 5 0 R >> /ColorSpace << /G [/Separation /Gold /DeviceCMYK << >>] \
+            /Gold [/Separation /Gold /DeviceCMYK << >>] >> >>";
         let data = "BI /W 1 /H 1 /BPC 8 /CS [/I /RGB 0 <000000>] ID a EI BI /W 1 /H 1 /BPC 8 /CS [/Indexed /DeviceRGB 0 <000000>] ID a EI \
-            BI /W 1 /H 1 /BPC 8 /CS /G ID a EI /S Do";
+            BI /W 1 /H 1 /BPC 8 /CS /G ID a EI BI /W 1 /H 1 /BPC 8 /CS [/I /Gold 0 <00>] ID a EI \
+            BI /W 1 /H 1 /BPC 8 /CS [/I /None 0 <00>] ID a EI /S Do";
         let more = [(5, stream("/Subtype /Image /ColorSpace /DeviceGray /SMask 6 0 R", ""))];
         let got = run(resources, data, &more);
         let spaces: Vec<Option<Family>> = got
@@ -2289,6 +2298,8 @@ mod tests {
                 Some(Family::Rgb),
                 Some(Family::Rgb),
                 Some(Family::Gray),
+                Some(Family::Other),
+                Some(Family::Other),
                 Some(Family::Gray)
             ]
         );
@@ -2304,6 +2315,15 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
+        let bases = got.iter().filter_map(|e| match e {
+            Event::Paint { uses, .. } => Some(family::spot_names(&doc, uses.first().map(|u| &u.space), None)),
+            _ => None,
+        });
+        assert_eq!(
+            bases.flatten().collect::<Vec<_>>(),
+            [b"Gold"],
+            "the ink a colour table is of"
+        );
         let walker = Walker {
             at: Vec::new(),
             doc: &doc,

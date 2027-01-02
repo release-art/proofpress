@@ -236,6 +236,7 @@ Where we knowingly differ from veraPDF:
     for one that shows.
   - **A name the resources lack** is refused when it is one of the inks' elsewhere: some readers look in the page's resources for it, and
     others do not.
+  - **Invisible text** (`3 Tr`, and `7 Tr`, which only clips) paints nothing, so it is no use of an ink.
   - **Left in the file**: names of the inks in XMP, in document information and in private data (`PieceInfo`), which paint nothing.
 - **`repair --pdfx x4`** goes by the readings above, and by these where a clause leaves a choice (ISO 15930-7):
   - **Printing condition** (6.4.2.1): the file's own PDF/X intent, else another of its intents with a CMYK `prtr` profile. "Custom" or an

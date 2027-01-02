@@ -12,15 +12,21 @@ name of the command.
 
 ### Added
 
-- `dieline` takes cut and crease lines, drawn in spot inks of their own, out of a PDF ([README](README.md#cut-and-crease-lines)):
+- `dieline` takes cut and crease lines, drawn in spot inks of their own, out of a PDF ([docs](docs/dieline.md)):
   - `--print` is the file without those inks. Everything else is copied as it is: no image is compressed again, no colour converted.
   - `--lines` is the lines alone as PDF, in one file or one for each ink.
   - `--dxf` is the lines as DXF (release 12), in millimetres from the bottom-left corner of the page as it is seen: a closed or open
     `POLYLINE` for each outline and a layer for each ink, in the order given. `--pen`, `--scale` and `--tolerance-mm` (0.001) set the rest.
   - Anything in those inks that is not a line, or a line that does not show in full, is refused with its place, and nothing is written.
 
+### Fixed
+
+- An inline image whose colour table is of a named colour space was read as if it had none. `verify` now sees the space, such as a spot
+  ink.
+
 ### Changed
 
+- The README is an overview; the details are in a page for each command under [docs](docs/README.md).
 - The repository is now [release-art/proof-pdf](https://github.com/release-art/proof-pdf), named `proofpress` before. Old links redirect.
 - **Breaking:** the Docker images set `PROOF_PDF_VERSION` and `PROOF_PDF_REVISION`, named `PROOFPRESS_VERSION` and
   `PROOFPRESS_REVISION` before. `proof-pdf --version` reads the new name only.

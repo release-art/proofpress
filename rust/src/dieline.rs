@@ -19,7 +19,7 @@ use crate::common::family;
 use crate::common::rect::{Rect, rect};
 use crate::document::{Dict, Document, Object, Page, Value};
 use crate::findings::Location;
-use crate::graphics::{Event, IDENTITY, Kind, Matrix, Role, mul, stream_numbers, walk};
+use crate::graphics::{Event, IDENTITY, Kind, Matrix, Problem, Role, mul, stream_numbers, walk};
 use crate::pipeline::Limits;
 use crate::repair::draft::{Draft, Spot, reference};
 use crate::repair::{Failure, copied, written};
@@ -185,6 +185,19 @@ impl Refused {
         self.0.entry((page, why)).or_insert((at, 0)).1 += 1;
     }
 
+    /// Take note of `event` when it says that the walk stopped before the end.
+    fn cut_short(&mut self, event: &Event) {
+        if let Event::Problem {
+            problem: Problem::TooDeep,
+            frames,
+        } = event
+        {
+            let page = frames.first().and_then(Location::page).unwrap_or_default();
+            let why = "forms are nested too deep to follow, so lines may be missed";
+            self.add(page, why.to_owned(), None);
+        }
+    }
+
     fn reasons(self) -> Vec<String> {
         let reasons = self.0.into_iter().map(|((page, mut why), (at, count))| {
             if let Some([x, y]) = at {
@@ -276,6 +289,7 @@ pub fn split(bytes: &[u8], inks: &[String], limits: &Limits) -> Result<Split, Fa
     let walked = walked(&draft.doc, &wanted, &sheets, &touched, &mut spaces).map_err(Failure::Refused)?;
     let (edited, paths) = edits(&draft, &wanted, &touched, &walked).map_err(Failure::Refused)?;
 
+    let lost = lost(&walked.found, &paths, inks);
     let mut ignored = walked.ignored;
     let mut lines = Vec::new();
     for Found {
@@ -299,7 +313,8 @@ pub fn split(bytes: &[u8], inks: &[String], limits: &Limits) -> Result<Split, Fa
         draft.set(&page.page, b"Contents", page.had.clone());
     }
     forget(&mut draft, &wanted);
-    let left = left(&draft, &wanted);
+    let mut left = left(&draft, &wanted);
+    left.extend(lost);
     if !left.is_empty() {
         return Err(Failure::Refused(left));
     }
@@ -412,6 +427,7 @@ fn walked(
     let contents: BTreeMap<u32, u32> = touched.iter().map(|t| (t.page.num, t.stream)).collect();
     let pages: BTreeMap<u32, (u32, &Sheet)> = (1..).zip(doc.pages().iter().map(|page| page.num).zip(sheets)).collect();
     for event in walk(doc) {
+        refused.cut_short(&event);
         let (Event::Paint { frames, .. } | Event::Spots { frames, .. }) = &event else {
             continue;
         };
@@ -649,12 +665,15 @@ fn undefined(draft: &Draft, nested: &BTreeMap<u32, Option<Dict>>, names: &BTreeS
     out.into_iter().map(|what| format!("{what} {why}")).collect()
 }
 
-/// The content of every form, pattern and glyph there is, and its resources.
+/// The content of every form, pattern and glyph there is, and its resources. Whatever else has resources may be a form
+/// that does not say so.
 fn nested(draft: &Draft) -> BTreeMap<u32, Option<Dict>> {
     let mut out = BTreeMap::new();
     for holder in draft.dicts() {
         let resources = draft.get(&holder, b"Resources").and_then(|r| draft.dict(&r)).cloned();
-        let is_content = draft.name(&holder, b"Subtype") == Some(b"Form") || draft.has(&holder, b"PatternType");
+        let is_content = draft.name(&holder, b"Subtype") == Some(b"Form")
+            || draft.has(&holder, b"PatternType")
+            || resources.is_some();
         if is_content && draft.is_stream(&holder) {
             out.insert(holder.num, resources);
         } else if let Some(glyphs) = draft.get(&holder, b"CharProcs") {
@@ -679,6 +698,19 @@ fn forget(draft: &mut Draft, wanted: &Wanted<'_>) {
             }
         }
     }
+}
+
+/// The lines the walk found whose path did not come out of the content: nothing in an ink may go without a word.
+fn lost(found: &[Found], paths: &Paths, inks: &[String]) -> Vec<String> {
+    let lost = found
+        .iter()
+        .filter(|found| paths.get(&(found.stream, found.at)).is_none_or(Vec::is_empty));
+    let mut out = Refused::default();
+    for Found { lines, .. } in lost {
+        let ink = inks.get(lines.ink).map_or_default(String::as_str);
+        out.add(lines.page, format!("a line in {ink} could not be taken out"), None);
+    }
+    out.reasons()
 }
 
 /// What the file would still lead to that can paint with the inks. Prepress software lists a job's inks in private data

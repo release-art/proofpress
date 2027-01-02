@@ -2,6 +2,87 @@
 
 Generated from `rust/checks.toml` by `rust/build.rs`; `cargo test` fails while this copy is stale (refresh it with `bin/rust/check.sh --fix`).
 
+## How many there are
+
+| Level | Implemented | Not yet | Not checkable (skip) |
+|---|---|---|---|
+| PDF/X-4 | 146 | 0 | 5 |
+| PDF/X-4p | 156 | 0 | 5 |
+| PDF/X-5g | 160 | 0 | 25 |
+| PDF/X-5pg | 170 | 0 | 25 |
+| PDF/X-5n | 160 | 0 | 24 |
+| PDF/X-1a:2001 | 82 | 0 | 3 |
+| PDF/X-3:2002 | 84 | 0 | 3 |
+| PDF/X-1a:2003 | 92 | 0 | 3 |
+| PDF/X-3:2003 | 93 | 0 | 3 |
+| Print checks | 55 | 0 | 4 |
+
+## Print checks
+
+| Id | What it checks | Severity |
+|---|---|---|
+| `tac` | Peak total ink stays under the limit (by Ghostscript) | error |
+| `overprint` | Overprint is used on purpose | warning |
+| `white-overprint` | White is never set to overprint | error |
+| `colour-space` | Colour spaces suit the job's colour mode | error |
+| `rgb-only` | An RGB job paints only RGB | error |
+| `gray-only` | A gray job paints only gray | error |
+| `k-only-text` | Text is 100% black only | error |
+| `rich-black` | Small text is not in rich black | warning |
+| `spot-ink` | Spot inks are on the allowed list | error |
+| `spot-definition` | A spot ink has one definition | error |
+| `icc-profile` | Embedded ICC profiles are sound and suit the job | error |
+| `blend-space` | Transparency declares its blend space | error |
+| `image-dpi` | Images meet the resolution floor | error |
+| `image-dpi-max` | Images do not exceed the resolution ceiling | warning |
+| `image-stretch` | Images are not stretched unevenly | warning |
+| `text-size` | Text meets the size floor | error |
+| `hairline` | Strokes meet the width floor | error |
+| `contrast` | Text contrasts with its background | error |
+| `safe-area` | Text stays inside the safe area | error |
+| `missing-glyph` | Text shows no missing glyphs | error |
+| `font-embedded` | Fonts are embedded | error |
+| `font-type3` | Type 3 fonts are reported | warning |
+| `geometry` | Pages are the expected trim size | error |
+| `bleed` | Pages carry the expected bleed | error |
+| `centring` | The trim is centred in the bleed | error |
+| `artwork-bleed` | Artwork reaches into the bleed | error |
+| `outside-bleed` | Nothing is painted beyond the bleed | error |
+| `outside-media` | Nothing is painted wholly off the page | warning |
+| `xobject-missing` | Painted XObjects exist | error |
+| `bleedbox` | Pages with a trim have a BleedBox (not checked: Replaced by the x4.boxes rows (a BleedBox inside the MediaBox) and the geometry checks' bleed) | error |
+| `boxes` | Each page has a MediaBox (not checked: Replaced by page.media-box and the x4.boxes rows) | error |
+| `page-size` | Pages share one size | error |
+| `page-count` | The page count fits the rule | error |
+| `page-rotate` | Pages are not rotated | warning |
+| `output-condition` | The output intent names the expected condition | error |
+| `pdfa` | PDF/A: no rule of the flavour fails, as veraPDF judges it | error |
+| `structure` | The file can be read (not checked: Not a check: whether the file could be read is the report's own structure and verdict) | error |
+| `internal` | The engine itself failed on this file (not checked: Raised when a check panics, which is always a bug in proof-pdf: no file is meant to trigger it, so it has no fixtures; unit tests cover it) | error |
+| `file.header` | The file starts with a %PDF- header in its first 1024 bytes | error |
+| `file.header-offset` | The header is at the very start of the file | warning |
+| `file.startxref` | The file ends with startxref and the offset of its cross-reference | error |
+| `file.xref` | Every cross-reference section can be read | error |
+| `file.trailer` | The trailer names the document catalog | error |
+| `file.encrypted` | The file is not encrypted | error |
+| `file.eof` | The file ends with %%EOF and nothing after it | warning |
+| `file.limit` | The file stays within proof-pdf's safety limits | error |
+| `syntax.hex-digits` | Hex strings have an even number of digits | warning |
+| `syntax.octal-escape` | Octal escapes in strings stay within one byte | warning |
+| `syntax.name-escape` | Escapes in names are two hex digits, never 00 | error |
+| `syntax.duplicate-key` | No dictionary gives a key twice | warning |
+| `stream.eol` | Stream data is followed by an end of line before endstream | warning |
+| `stream.filter` | Every stream names filters ISO 32000 defines | error |
+| `content.damaged` | Every content stream can be read to its end | error |
+| `content.limit` | Every content stream stays within proof-pdf's safety limits | error |
+| `content.operator` | Undefined operators appear only inside BX and EX | error |
+| `content.compatibility` | BX and EX pair up | error |
+| `page.media-box` | Every page has a MediaBox, its own or inherited | error |
+| `object.damaged` | Every object reachable from the trailer can be read | error |
+| `object.dangling-reference` | References point at objects that exist | warning |
+
+## Every check, with its clauses
+
 | Id | Title | Clauses | Severity | Applies | Status |
 |---|---|---|---|---|---|
 | `x4.pdf-reference.conforms` | Valid PDF as the PDF 1.6 Reference defines it | iso-15930-7:6.1.1, iso-15930-7:B, iso-15930-1:A, iso-15930-1:6.2, iso-15930-3:A, iso-15930-3:6.1, iso-15930-4:A, iso-15930-4:6.1, iso-15930-6:A, iso-15930-6:6.1 | error | x4, x4p, x5g, x5pg, x5n, x1a-2001, x3-2002, x1a-2003, x3-2003 | implemented |

@@ -83,7 +83,6 @@ fn main() {
     let out = PathBuf::from(env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
     fs::write(out.join("checks.rs"), code(&file.check)).expect("OUT_DIR is writable");
     fs::write(out.join("CHECKS.md"), markdown(&file.check)).expect("OUT_DIR is writable");
-    fs::write(out.join("README-checks.md"), readme(&file.check)).expect("OUT_DIR is writable");
 }
 
 /// The clause numbers held per standard: `clauses/<standard>.txt`, one number per line.
@@ -276,10 +275,11 @@ fn code(checks: &[Entry]) -> String {
     out
 }
 
-/// The README's section on checks: how many each level has, then every house print check.
-fn readme(checks: &[Entry]) -> String {
+/// How many checks each level has, every house print check in short, then every check with its clauses.
+fn markdown(checks: &[Entry]) -> String {
     let mut out = String::from(
-        "Generated from `rust/checks.toml`; every check, with its clauses, is in [rust/CHECKS.md](rust/CHECKS.md).\n\n\
+        "# Checks\n\nGenerated from `rust/checks.toml` by `rust/build.rs`; `cargo test` fails while this copy is stale \
+         (refresh it with `bin/rust/check.sh --fix`).\n\n## How many there are\n\n\
          | Level | Implemented | Not yet | Not checkable (skip) |\n|---|---|---|---|\n",
     );
     for (level, _, name) in LEVELS {
@@ -297,7 +297,7 @@ fn readme(checks: &[Entry]) -> String {
             of("skip")
         );
     }
-    out.push_str("\nThe print checks:\n\n| Id | What it checks | Severity |\n|---|---|---|\n");
+    out.push_str("\n## Print checks\n\n| Id | What it checks | Severity |\n|---|---|---|\n");
     for c in checks.iter().filter(|c| c.applies.iter().any(|a| a == "print")) {
         let note = match (&c.reason, &c.tool) {
             (Some(reason), _) => format!(" (not checked: {reason})"),
@@ -306,13 +306,8 @@ fn readme(checks: &[Entry]) -> String {
         };
         let _ = writeln!(out, "| `{}` | {}{note} | {} |", c.id, c.title, c.severity);
     }
-    out
-}
-
-fn markdown(checks: &[Entry]) -> String {
-    let mut out = String::from(
-        "# Checks\n\nGenerated from `rust/checks.toml` by `rust/build.rs`; `cargo test` fails while this copy is stale \
-         (refresh it with `bin/rust/check.sh --fix`).\n\n| Id | Title | Clauses | Severity | Applies | Status |\n|---|---|---|---|---|---|\n",
+    out.push_str(
+        "\n## Every check, with its clauses\n\n| Id | Title | Clauses | Severity | Applies | Status |\n|---|---|---|---|---|---|\n",
     );
     for c in checks {
         let status = match (&c.reason, &c.tool) {

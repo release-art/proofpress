@@ -253,7 +253,7 @@ ran leaves no trace. "Skipped" is not used: JUnit and TAP both show it as passed
 nothing), `damaged` (read with gaps) or `refused`. That answers a print shop's question, whether the file is broken or only the
 artwork, without a second pass/fail axis. Arlington's shape checks appear as findings.
 
-- Each check declares the clauses it may cite. A finding citing one outside its check's set is a bug, caught by a test. The README
+- Each check declares the clauses it may cite. A finding citing one outside its check's set is a bug, caught by a test. `CHECKS.md`
   and `--list-checks` list each check's clauses from the declarations.
 - A check reused from X-4 at an older level (PDF/X-1a, X-3) keeps citing its ISO 15930-7 clause in code; its
   `checks.toml` entry maps each such clause to the older part's (`cite.x3-2002 = { "6.8" = "6.4" }`), and `verify`
@@ -318,7 +318,7 @@ fonts helper, for glyph presence and width consistency.
 
 ## Checks, profiles and reports
 
-- **The check list is data:** a checked-in `checks.toml`, read at build time, generates the check table, the README's table and
+- **The check list is data:** a checked-in `checks.toml`, read at build time, generates the check table, `CHECKS.md` and
   `--list-checks` (text, and `--json`). Each check is a `&Check` constant (`X4_TRAPPED_PRESENT`)
   in a list `ALL`, with no generated branches, so the coverage gate has nothing to chase and a misspelt check does not compile. Each entry has an id (kebab-case, stable, never reused), `aliases` for old ids, a title, the
   clauses it may cite, a default severity, and its parameters, each with a type and no default unless the entry gives one with a
