@@ -1,6 +1,6 @@
 # releaseart/lualatex-python
 
-Everything [`proof-pdf`](https://github.com/release-art/proofpress#proof-pdf) needs except `proof-pdf` itself: Python, LuaLaTeX
+Everything [`proof-pdf`](https://github.com/release-art/proof-pdf) needs except `proof-pdf` itself: Python, LuaLaTeX
 (the same TeX Live tree as [`releaseart/lualatex`](https://hub.docker.com/r/releaseart/lualatex)) and Ghostscript.
 A base for images that `pip install proof-pdf` or your own packages. Want the CLI preinstalled? Use
 [`releaseart/full`](https://hub.docker.com/r/releaseart/full).
@@ -14,4 +14,4 @@ RUN pip install --no-cache-dir proof-pdf
 - `HOME=/tmp` makes it work with a read-only root filesystem and `--user`.
 - Contains Ghostscript (AGPL-3.0); its source is available from Debian (`apt-get source ghostscript`).
 
-Source, issues and licences: https://github.com/release-art/proofpress
+Source, issues and licences: https://github.com/release-art/proof-pdf

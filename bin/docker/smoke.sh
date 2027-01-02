@@ -11,5 +11,5 @@ done
 docker run --rm --entrypoint sh releaseart/lualatex-python:local -c 'python --version >/dev/null && gs --version >/dev/null && ! command -v proof-pdf && ! command -v java'
 docker run --rm --entrypoint sh releaseart/full:local -c 'gs --version >/dev/null && ! command -v java'
 docker run --rm releaseart/full:local --version | grep -E "^proof-pdf [0-9]+\.[0-9]+\.[0-9]+.*\(commit [0-9a-f]{12}"
-docker run --rm --entrypoint sh releaseart/lualatex:local -c 'test -n "$PROOFPRESS_REVISION"'
+docker run --rm --entrypoint sh releaseart/lualatex:local -c 'test -n "$PROOF_PDF_REVISION"'
 echo "ok: full has gs and proof-pdf, and no Java"

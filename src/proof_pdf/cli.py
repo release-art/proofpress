@@ -41,9 +41,9 @@ pdf_app = typer.Typer(
 
 
 def version_string() -> str:
-    """``1.2.3``, plus ``(commit abc123)`` when the image or build recorded one in PROOFPRESS_REVISION."""
+    """``1.2.3``, plus ``(commit abc123)`` when the image or build recorded one in PROOF_PDF_REVISION."""
     version = importlib.metadata.version("proof-pdf")
-    revision = os.environ.get("PROOFPRESS_REVISION")
+    revision = os.environ.get("PROOF_PDF_REVISION")
     return f"{version} (commit {revision[:12]})" if revision and revision != "unknown" else version
 
 

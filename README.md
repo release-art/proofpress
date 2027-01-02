@@ -1,6 +1,6 @@
-# proofpress
+# proof-pdf
 
-[![CI](https://github.com/release-art/proofpress/actions/workflows/ci.yml/badge.svg)](https://github.com/release-art/proofpress/actions/workflows/ci.yml)
+[![CI](https://github.com/release-art/proof-pdf/actions/workflows/ci.yml/badge.svg)](https://github.com/release-art/proof-pdf/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/proof-pdf?logo=python&color=41bb13)](https://pypi.org/project/proof-pdf)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -8,12 +8,12 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 
 | Piece | What it is |
 |---|---|
-| [`proof-pdf`](#proof-pdf) | CLI and library that hold a print PDF to PDF/X, print checks and, when asked, PDF/A; and make a PDF valid PDF/A. |
+| [`proof-pdf`](#the-proof-pdf-command) | CLI and library that hold a print PDF to PDF/X, print checks and, when asked, PDF/A; and make a PDF valid PDF/A. |
 | [`releaseart/lualatex`](#docker-images) | TeX Live 2025 with LuaLaTeX. |
 | [`releaseart/lualatex-python`](#docker-images) | Python, `lualatex` and Ghostscript: everything `proof-pdf` needs, without it. A base to `pip install` it on. |
 | [`releaseart/full`](#docker-images) | `lualatex` plus Ghostscript and `proof-pdf`. |
 
-## proof-pdf
+## The `proof-pdf` command
 
 `verify` runs four layers, each of which can be switched off:
 
@@ -81,7 +81,7 @@ scoop bucket add release-art https://github.com/release-art/scoop-bucket
 scoop install release-art/proof-pdf        # Windows
 ```
 
-or download `proof-pdf-<version>-<target>` from a [GitHub release](https://github.com/release-art/proofpress/releases)
+or download `proof-pdf-<version>-<target>` from a [GitHub release](https://github.com/release-art/proof-pdf/releases)
 (macOS arm64, Linux x86-64 and arm64, Windows x64), each with its Sigstore bundle.
 
 - Arguments are files or directories; a directory expands to every PDF beneath it, minus `--exclude` globs (relative to that directory).
@@ -452,7 +452,7 @@ except `proof-pdf`, for use as a `FROM` base. `releaseart/full` is that plus the
 
 All three are published for `linux/amd64` and `linux/arm64`. `:latest` is the most recent build: the weekly one of `main`
 (Mondays, which also picks up base-image updates) or a tagged release, whichever is newer. `:1.2.3` comes from a git tag
-and `:tl2025` tracks the TeX Live year. Each image reports its commit in `PROOFPRESS_REVISION` and the OCI `revision` label.
+and `:tl2025` tracks the TeX Live year. Each image reports its commit in `PROOF_PDF_REVISION` and the OCI `revision` label.
 
 ## Development
 

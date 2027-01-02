@@ -72,11 +72,11 @@ FROM ${DEBIAN_IMAGE} AS lualatex
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="releaseart/lualatex" \
-      org.opencontainers.image.source="https://github.com/release-art/proofpress" \
+      org.opencontainers.image.source="https://github.com/release-art/proof-pdf" \
       org.opencontainers.image.licenses="LPPL-1.3c AND GPL-2.0-or-later" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
-ENV PROOFPRESS_VERSION=${VERSION} PROOFPRESS_REVISION=${REVISION}
+ENV PROOF_PDF_VERSION=${VERSION} PROOF_PDF_REVISION=${REVISION}
 # fontconfig for luaotfload; perl because several TeX Live scripts (tlmgr, latexmk) need it.
 # curl and xz-utils: tlmgr downloads .tar.xz archives with them, and without them `tlmgr install` fails every download
 # yet still exits 0 -- so a derived image that adds packages would build fine and miss them at typeset time.
@@ -95,11 +95,11 @@ FROM ${PYTHON_IMAGE} AS lualatex-python
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="releaseart/lualatex-python" \
-      org.opencontainers.image.source="https://github.com/release-art/proofpress" \
+      org.opencontainers.image.source="https://github.com/release-art/proof-pdf" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later AND LPPL-1.3c AND GPL-2.0-or-later" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
-ENV PROOFPRESS_VERSION=${VERSION} PROOFPRESS_REVISION=${REVISION}
+ENV PROOF_PDF_VERSION=${VERSION} PROOF_PDF_REVISION=${REVISION}
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ghostscript perl fontconfig curl xz-utils \
  && rm -rf /var/lib/apt/lists/*
