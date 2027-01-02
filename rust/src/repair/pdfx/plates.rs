@@ -242,22 +242,6 @@ pub(crate) fn inked(width: usize, height: usize, data: Vec<u8>, black: bool) -> 
     }
 }
 
-/// Where an operator with its operands begins.
-pub(super) fn first(op: &Op) -> usize {
-    op.operands.first().map_or(op.at.offset, |first| first.start)
-}
-
-/// Whether an operator that ends a path fills and strokes it; `None` for any other.
-pub(super) fn painted(operator: &[u8]) -> Option<(bool, bool)> {
-    match operator {
-        b"f" | b"F" | b"f*" => Some((true, false)),
-        b"S" | b"s" => Some((false, true)),
-        b"B" | b"B*" | b"b" | b"b*" => Some((true, true)),
-        b"n" => Some((false, false)),
-        _ => None,
-    }
-}
-
 /// The operator that chooses a colour of one component, of three or of four, for a stroke or a fill.
 pub(crate) fn chosen(parts: &[f64], stroke: bool) -> String {
     let word = match (parts.len(), stroke) {
@@ -578,7 +562,7 @@ impl<'a> Plates<'a> {
                     (image.at.offset, end + ei.unwrap_or(0) + 2, instead)
                 }
                 Item::Op(op) => {
-                    let start = first(op);
+                    let start = op.start();
                     match op.name.as_slice() {
                         b"gs" => self.sets(&mut state, resources, op.operands.last()),
                         b"Tr" => state.text = op.operands.last().and_then(Object::integer).unwrap_or(0),
@@ -620,12 +604,12 @@ impl<'a> Plates<'a> {
             Item::Op(op) => op,
             Item::Image(image) => return Some((image.at.offset, true, false)),
         };
-        let start = first(op);
+        let start = op.start();
         match op.name.as_slice() {
             b"m" | b"re" if !*building => {
                 *building = true;
                 let ends = rest.iter().find_map(|item| match item {
-                    Item::Op(op) => painted(&op.name),
+                    Item::Op(op) => op.paints(),
                     Item::Image(_) => None,
                 });
                 ends.map(|(fills, strokes)| (start, fills, strokes))
@@ -638,8 +622,8 @@ impl<'a> Plates<'a> {
             b"Do" => resource(&self.draft.doc, resources, b"XObject", op)
                 .filter(|own| self.draft.has(own, b"ImageMask"))
                 .map(|_| (start, true, false)),
-            other => {
-                *building &= painted(other).is_none();
+            _ => {
+                *building &= op.paints().is_none();
                 None
             }
         }

@@ -10,7 +10,7 @@ import json
 import subprocess
 import sys
 
-REPO = "release-art/proofpress"
+REPO = "release-art/proof-pdf"
 # Homebrew's platform blocks, in formula order, and the Rust target each one installs.
 PLATFORMS = [
     ("on_macos", "on_arm", "aarch64-apple-darwin"),

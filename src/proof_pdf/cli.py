@@ -41,9 +41,9 @@ pdf_app = typer.Typer(
 
 
 def version_string() -> str:
-    """``1.2.3``, plus ``(commit abc123)`` when the image or build recorded one in PROOFPRESS_REVISION."""
+    """``1.2.3``, plus ``(commit abc123)`` when the image or build recorded one in PROOF_PDF_REVISION."""
     version = importlib.metadata.version("proof-pdf")
-    revision = os.environ.get("PROOFPRESS_REVISION")
+    revision = os.environ.get("PROOF_PDF_REVISION")
     return f"{version} (commit {revision[:12]})" if revision and revision != "unknown" else version
 
 
@@ -137,6 +137,15 @@ def repair_cmd(ctx: typer.Context) -> None:
     The command is the Rust core's: its options and reports are documented by ``proof-pdf repair --help``.
     """
     _run_core(ctx, "repair")
+
+
+@pdf_app.command("dieline", context_settings=_CORE_OPTIONS, add_help_option=False)
+def dieline_cmd(ctx: typer.Context) -> None:
+    """Take cut and crease lines out of a PDF, and write the lines as PDF and DXF (see dieline --help).
+
+    The command is the Rust core's: its options and reports are documented by ``proof-pdf dieline --help``.
+    """
+    _run_core(ctx, "dieline")
 
 
 @pdf_app.command("inspect")

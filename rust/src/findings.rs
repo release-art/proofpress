@@ -74,7 +74,7 @@ pub enum Level {
 }
 
 impl Level {
-    /// Every level, in the order `checks.toml` and the README list them.
+    /// Every level, in the order `checks.toml` and `CHECKS.md` list them.
     pub const ALL: [Self; 10] = [
         Self::X4,
         Self::X4p,
@@ -183,9 +183,6 @@ pub struct Check {
 /// The Markdown listing of every check, as `rust/CHECKS.md` must hold it.
 pub const CHECKS_MD: &str = include_str!(concat!(env!("OUT_DIR"), "/CHECKS.md"));
 
-/// The README's section on checks, between its `<!-- checks -->` and `<!-- /checks -->` markers.
-pub const README_CHECKS: &str = include_str!(concat!(env!("OUT_DIR"), "/README-checks.md"));
-
 include!(concat!(env!("OUT_DIR"), "/checks.rs"));
 
 impl Serialize for Clause {
@@ -232,6 +229,14 @@ impl Location {
     pub(crate) fn object(&self) -> Option<u32> {
         match self {
             Self::Object(num, _) => Some(*num),
+            _ => None,
+        }
+    }
+
+    /// The page it is, counted from 1.
+    pub(crate) fn page(&self) -> Option<u32> {
+        match self {
+            Self::Page(number) => Some(*number),
             _ => None,
         }
     }
@@ -307,10 +312,7 @@ impl Finding {
     /// The same finding, located by `chain`; its page is the last page in the chain.
     #[must_use]
     pub fn at(mut self, chain: Vec<Location>) -> Self {
-        self.page = chain.iter().rev().find_map(|l| match l {
-            Location::Page(n) => Some(*n),
-            _ => None,
-        });
+        self.page = chain.iter().rev().find_map(Location::page);
         self.chain = chain;
         self
     }
@@ -461,20 +463,6 @@ mod tests {
                 "iso-15930-6",
                 "iso-32000-2"
             ]
-        );
-    }
-
-    #[test]
-    fn the_readme_check_section_is_current() {
-        let readme = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../README.md")).unwrap_or_default();
-        let section = readme
-            .split_once("<!-- checks -->\n")
-            .and_then(|(_, rest)| rest.split_once("<!-- /checks -->"))
-            .map(|(section, _)| section);
-        assert_eq!(
-            section,
-            Some(README_CHECKS),
-            "README.md's check section is stale: run bin/rust/check.sh --fix"
         );
     }
 

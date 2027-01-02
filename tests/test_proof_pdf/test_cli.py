@@ -9,6 +9,7 @@ import json
 import pathlib
 import shutil
 
+import pikepdf
 import pytest
 import typer.testing
 
@@ -57,6 +58,27 @@ class TestRepairCommand:
         result = runner.invoke(cli.pdf_app, ["repair", "--help"])
         assert result.exit_code == 0
         assert "--flavour" in result.stdout
+
+
+class TestDielineCommand:
+    def test_the_lines_and_the_rest_are_written_apart(self, runner, tmp_path):
+        printed, drawing = tmp_path / "print.pdf", tmp_path / "cut.dxf"
+        source = tmp_path / "box.pdf"
+        with pikepdf.new() as pdf:
+            page = pdf.add_blank_page(page_size=(144, 72))
+            ink = pikepdf.Object.parse(
+                b"[/Separation /a:cut /DeviceGray << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>]"
+            )
+            page.Resources = pikepdf.Dictionary(ColorSpace=pikepdf.Dictionary(Cut=ink))
+            page.Contents = pdf.make_stream(b"0 0 9 9 re f /Cut CS 1 SCN 0 0 72 36 re S")
+            pdf.save(source)
+        args = ["dieline", str(source), "--ink", "a:cut", "--print", str(printed), "--dxf", str(drawing), "--json"]
+        result = runner.invoke(cli.pdf_app, args)
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["inks"][0]["outlines"] == 1
+        assert "25.400000" in drawing.read_text()
+        with pikepdf.open(printed) as pdf:
+            assert pdf.pages[0].Contents.read_bytes().split() == b"0 0 9 9 re f".split()
 
 
 class TestVerifyCommand:
@@ -269,17 +291,17 @@ def test_relative_path_display(tmp_path, monkeypatch):
 
 class TestVersion:
     def test_prints_the_package_version(self, runner, monkeypatch):
-        monkeypatch.delenv("PROOFPRESS_REVISION", raising=False)
+        monkeypatch.delenv("PROOF_PDF_REVISION", raising=False)
         result = runner.invoke(cli.pdf_app, ["--version"])
         assert result.exit_code == 0
         assert result.output.strip() == f"proof-pdf {importlib.metadata.version('proof-pdf')}"
 
     def test_includes_the_commit_the_image_recorded(self, runner, monkeypatch):
-        monkeypatch.setenv("PROOFPRESS_REVISION", "0123456789abcdef0123")
+        monkeypatch.setenv("PROOF_PDF_REVISION", "0123456789abcdef0123")
         assert "(commit 0123456789ab)" in runner.invoke(cli.pdf_app, ["--version"]).output
 
     def test_unknown_revision_is_not_shown(self, runner, monkeypatch):
-        monkeypatch.setenv("PROOFPRESS_REVISION", "unknown")
+        monkeypatch.setenv("PROOF_PDF_REVISION", "unknown")
         assert "commit" not in runner.invoke(cli.pdf_app, ["--version"]).output
 
 

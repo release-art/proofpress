@@ -20,7 +20,7 @@ pub use fonts::Font;
 
 mod colour;
 mod content;
-mod draft;
+pub(crate) mod draft;
 mod fonts;
 mod image;
 mod interactive;
@@ -365,7 +365,7 @@ fn explained(message: String) -> String {
 }
 
 /// Everything `doc` leads to, copied, and the new numbers of its catalog and of its information dictionary.
-fn copied(doc: &Document) -> (Writer<'_>, u32, Option<u32>) {
+pub(crate) fn copied(doc: &Document) -> (Writer<'_>, u32, Option<u32>) {
     let mut writer = Writer::new(doc);
     let listed = |key| doc.trailer().get(key).and_then(Object::reference);
     let root = listed(b"Root".as_slice())
@@ -408,11 +408,15 @@ fn write(doc: &Document) -> Result<Vec<u8>, Vec<String>> {
         .filter(is_lost)
         .map(|num| format!("the data of stream {num} cannot be read"))
         .collect();
-    if lost.is_empty() { Ok(written(doc)) } else { Err(lost) }
+    if lost.is_empty() {
+        Ok(written(doc, b"1.7"))
+    } else {
+        Err(lost)
+    }
 }
 
-/// The document as a new file, whatever of it can be read.
-fn written(doc: &Document) -> Vec<u8> {
+/// The document as a new file of PDF `version`, whatever of it can be read.
+pub(crate) fn written(doc: &Document, version: &[u8]) -> Vec<u8> {
     let (writer, root, info) = copied(doc);
     let first = doc.trailer().get(b"ID").and_then(|id| doc.resolve(id));
     let first = first.and_then(Object::array).and_then(<[Object]>::first);
@@ -421,7 +425,7 @@ fn written(doc: &Document) -> Vec<u8> {
         Some(Value::String(bytes, _)) if !bytes.is_empty() => Some(bytes.clone()),
         _ => None,
     };
-    writer.finish_as(root, b"1.7", |body| {
+    writer.finish_as(root, version, |body| {
         let own = md5::compute(body).0.to_vec();
         let mut out = info.map_or_default(|num| format!(" /Info {num} 0 R").into_bytes());
         out.extend(b" /ID [");
@@ -437,7 +441,7 @@ fn written(doc: &Document) -> Vec<u8> {
 pub(crate) mod testing {
     use super::{Failure, Options, Print, repair};
     use crate::document::Document;
-    use crate::document::test_pdf::classic;
+    pub(crate) use crate::document::test_pdf::classic;
     use crate::pdfa::Flavour;
     use crate::pipeline::Limits;
 

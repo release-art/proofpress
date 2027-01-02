@@ -47,6 +47,24 @@ pub(crate) struct Op {
     pub(crate) compatible: bool,
 }
 
+impl Op {
+    /// Where it begins, its operands included.
+    pub(crate) fn start(&self) -> usize {
+        self.operands.first().map_or(self.at.offset, |first| first.start)
+    }
+
+    /// Whether it ends a path, and then whether it fills and strokes it; `None` for any other.
+    pub(crate) fn paints(&self) -> Option<(bool, bool)> {
+        match self.name.as_slice() {
+            b"f" | b"F" | b"f*" => Some((true, false)),
+            b"S" | b"s" => Some((false, true)),
+            b"B" | b"B*" | b"b" | b"b*" => Some((true, true)),
+            b"n" => Some((false, false)),
+            _ => None,
+        }
+    }
+}
+
 /// An inline image: its dictionary with the abbreviated keys spelled out (8.9.7, Table 92), and where its data is:
 /// `data` bytes long from `start`, which is where the image's `BI` is.
 #[derive(Debug, PartialEq)]

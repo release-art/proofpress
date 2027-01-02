@@ -118,7 +118,7 @@ pub(crate) struct Ink {
     pub(crate) name: Vec<u8>,
     /// An image `XObject`'s object number.
     pub(crate) object: Option<u32>,
-    /// The CTM an image is placed with, which maps its unit square onto the page.
+    /// The CTM an image is placed with, which maps its unit square onto the page, or a path is painted in.
     pub(crate) matrix: Option<Matrix>,
     /// An image's `/Width` and `/Height` in samples, when both are positive numbers.
     pub(crate) pixels: Option<(i64, i64)>,
@@ -147,6 +147,9 @@ pub(crate) struct Ink {
     pub(crate) stroke_width: Option<f64>,
     /// How much larger that is than the width its content sets; `None` for the rest, and in a pattern's cell.
     pub(crate) scale: Option<f64>,
+    /// The dashes a path is stroked with, and how far into them it begins, as its content sets them; none for a solid
+    /// line.
+    pub(crate) dash: (Vec<f64>, f64),
     /// Where the operator is that paints it, an offset in the stream it is in, after those of the `Do` operators that lead
     /// there from the page's own content.
     pub(crate) at: Vec<usize>,
@@ -272,6 +275,8 @@ struct State {
     leading: f64,
     text_mode: i64,
     line_width: f64,
+    /// `d`: the dashes and the phase.
+    dash: (Vec<f64>, f64),
 }
 
 impl Default for State {
@@ -303,6 +308,7 @@ impl Default for State {
             leading: 0.0,
             text_mode: 0,
             line_width: 1.0,
+            dash: (Vec::new(), 0.0),
         }
     }
 }
@@ -413,6 +419,20 @@ fn operands_matrix(op: &Op) -> Matrix {
 pub(crate) fn matrix(numbers: impl Iterator<Item = Option<f64>>) -> Matrix {
     let numbers: Option<Vec<f64>> = numbers.collect();
     numbers.and_then(|n| <Matrix>::try_from(n).ok()).unwrap_or(IDENTITY)
+}
+
+/// A dash array and its phase (8.4.3.6); none when no dash has a length, which is a solid line.
+fn dashes(doc: &Document, operands: &[Object]) -> (Vec<f64>, f64) {
+    let lengths = operands.first().and_then(|d| doc.resolve(d)).and_then(Object::array);
+    let lengths: Vec<f64> = lengths
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|n| doc.number(n))
+        .collect();
+    if lengths.iter().all(|length| *length <= 0.0) {
+        return (Vec::new(), 0.0);
+    }
+    (lengths, operands.get(1).and_then(|p| doc.number(p)).unwrap_or(0.0))
 }
 
 /// The bounding box of `points` through `m`; `None` without a matrix or points.
@@ -741,6 +761,7 @@ fn ink(state: &State, size: f64, space: Option<Family>) -> Ink {
         show: None,
         stroke_width: None,
         scale: None,
+        dash: (Vec::new(), 0.0),
         at: Vec::new(),
     }
 }
@@ -1110,6 +1131,7 @@ impl Walker<'_> {
                 b"cm" => state.ctm = state.ctm.map(|ctm| mul(&operands_matrix(op), &ctm)),
                 b"Tf" => self.font(op, resources, &mut state),
                 b"w" => state.line_width = number(op.operands.first()),
+                b"d" => state.dash = dashes(doc, &op.operands),
                 b"f" | b"F" | b"f*" | b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*" => {
                     let roles: &[Role] = match op.name.as_slice() {
                         b"f" | b"F" | b"f*" => &[Role::Fill],
@@ -1127,6 +1149,8 @@ impl Walker<'_> {
                     let painted = Ink {
                         stroke_width: roles.contains(&Role::Stroke).then_some(state.line_width * scale),
                         scale: state.ctm.filter(|_| roles.contains(&Role::Stroke)).map(|_| scale),
+                        matrix: state.ctm,
+                        dash: state.dash.clone(),
                         ..ink(&state, 0.0, None)
                     };
                     self.paint(resources, kind, roles, &state, frames, page, bbox, painted);
@@ -1442,7 +1466,7 @@ impl Walker<'_> {
     }
 
     /// An inline image's colour space: abbreviated names (8.9.7, Table 93) spelled out, in an array too, or a
-    /// resource.
+    /// resource, which the base of an `Indexed` one may be as well.
     fn inline_space(&self, resources: Option<&Dict>, space: &Object) -> Option<Object> {
         let spelled = |name: &[u8]| -> Option<&'static [u8]> {
             match name {
@@ -1464,15 +1488,22 @@ impl Walker<'_> {
                 None if matches!(name.as_slice(), b"DeviceGray" | b"DeviceRGB" | b"DeviceCMYK") => Some(space.clone()),
                 None => resource(self.doc, resources, b"ColorSpace", name).cloned(),
             },
-            Value::Array(items) => Some(Object {
-                value: Value::Array(
-                    items
-                        .iter()
-                        .map(|item| item.name().and_then(spelled).map_or_else(|| item.clone(), named))
-                        .collect(),
-                ),
-                ..space.clone()
-            }),
+            Value::Array(items) => {
+                let mut items: Vec<Object> = items
+                    .iter()
+                    .map(|item| item.name().and_then(spelled).map_or_else(|| item.clone(), named))
+                    .collect();
+                if let [head, base, ..] = items.as_mut_slice()
+                    && head.name() == Some(b"Indexed")
+                    && let Some(found) = self.inline_space(resources, base)
+                {
+                    *base = found;
+                }
+                Some(Object {
+                    value: Value::Array(items),
+                    ..space.clone()
+                })
+            }
             _ => Some(space.clone()),
         }
     }
@@ -1502,6 +1533,9 @@ impl Walker<'_> {
         }
         if let Some(width) = gs.get(b"LW").and_then(|w| self.doc.resolve(w)) {
             state.line_width = width.number().unwrap_or(0.0);
+        }
+        if let Some(dash) = gs.get(b"D").and_then(|d| self.doc.resolve(d)).and_then(Object::array) {
+            state.dash = dashes(self.doc, dash);
         }
         let doc = self.doc;
         let get = |key: &[u8]| gs.get(key).and_then(|v| doc.resolve(v));
@@ -2244,9 +2278,11 @@ mod tests {
 
     #[test]
     fn inline_spaces_spots_and_soft_masks() {
-        let resources = "<< /XObject << /S 5 0 R >> /ColorSpace << /G [/Separation /Gold /DeviceCMYK << >>] >> >>";
+        let resources = "<< /XObject << /S 5 0 R >> /ColorSpace << /G [/Separation /Gold /DeviceCMYK << >>] \
+            /Gold [/Separation /Gold /DeviceCMYK << >>] >> >>";
         let data = "BI /W 1 /H 1 /BPC 8 /CS [/I /RGB 0 <000000>] ID a EI BI /W 1 /H 1 /BPC 8 /CS [/Indexed /DeviceRGB 0 <000000>] ID a EI \
-            BI /W 1 /H 1 /BPC 8 /CS /G ID a EI /S Do";
+            BI /W 1 /H 1 /BPC 8 /CS /G ID a EI BI /W 1 /H 1 /BPC 8 /CS [/I /Gold 0 <00>] ID a EI \
+            BI /W 1 /H 1 /BPC 8 /CS [/I /None 0 <00>] ID a EI /S Do";
         let more = [(5, stream("/Subtype /Image /ColorSpace /DeviceGray /SMask 6 0 R", ""))];
         let got = run(resources, data, &more);
         let spaces: Vec<Option<Family>> = got
@@ -2262,6 +2298,8 @@ mod tests {
                 Some(Family::Rgb),
                 Some(Family::Rgb),
                 Some(Family::Gray),
+                Some(Family::Other),
+                Some(Family::Other),
                 Some(Family::Gray)
             ]
         );
@@ -2277,6 +2315,15 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
+        let bases = got.iter().filter_map(|e| match e {
+            Event::Paint { uses, .. } => Some(family::spot_names(&doc, uses.first().map(|u| &u.space), None)),
+            _ => None,
+        });
+        assert_eq!(
+            bases.flatten().collect::<Vec<_>>(),
+            [b"Gold"],
+            "the ink a colour table is of"
+        );
         let walker = Walker {
             at: Vec::new(),
             doc: &doc,

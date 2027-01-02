@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2027-01-02
+
+`proof-pdf` can now take the cut and crease lines out of a PDF, for the press and for the cutter. The project's repository has the
+name of the command.
+
+### Added
+
+- `dieline` takes cut and crease lines, drawn in spot inks of their own, out of a PDF ([docs](docs/dieline.md)):
+  - `--print` is the file without those inks. Everything else is copied as it is: no image is compressed again, no colour converted.
+  - `--lines` is the lines alone as PDF, in one file or one for each ink.
+  - `--dxf` is the lines as DXF (release 12), in millimetres from the bottom-left corner of the page as it is seen: a closed or open
+    `POLYLINE` for each outline and a layer for each ink, in the order given. `--pen`, `--scale` and `--tolerance-mm` (0.001) set the rest.
+  - Anything in those inks that is not a line, or a line that does not show in full, is refused with its place, and nothing is written.
+
+### Fixed
+
+- An inline image whose colour table is of a named colour space was read as if it had none. `verify` now sees the space, such as a spot
+  ink.
+
+### Changed
+
+- The README is an overview; the details are in a page for each command under [docs](docs/README.md).
+- The repository is now [release-art/proof-pdf](https://github.com/release-art/proof-pdf), named `proofpress` before. Old links redirect.
+- **Breaking:** the Docker images set `PROOF_PDF_VERSION` and `PROOF_PDF_REVISION`, named `PROOFPRESS_VERSION` and
+  `PROOFPRESS_REVISION` before. `proof-pdf --version` reads the new name only.
+
 ## [0.8.0] - 2027-01-02
 
 `repair` can now do what printers ask for beyond PDF/X-4. Each of these changes how a job prints, so each is an option of its own.
@@ -413,17 +439,18 @@ First release.
 - Weekly Docker image builds, with `:latest`, `:tl2025` and a `:<version>` tag per release. Each image records its
   commit, and `proof-pdf --version` shows it.
 
-[Unreleased]: https://github.com/release-art/proofpress/compare/v0.7.0...HEAD
-[0.8.0]: https://github.com/release-art/proofpress/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/release-art/proofpress/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/release-art/proofpress/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/release-art/proofpress/compare/v0.4.0...v0.5.0
-[0.4.0]: https://github.com/release-art/proofpress/compare/v0.3.8...v0.4.0
-[0.3.8]: https://github.com/release-art/proofpress/compare/v0.3.7...v0.3.8
-[0.3.7]: https://github.com/release-art/proofpress/compare/v0.3.6...v0.3.7
-[0.3.6]: https://github.com/release-art/proofpress/compare/v0.3.5...v0.3.6
-[0.3.5]: https://github.com/release-art/proofpress/compare/v0.3.4...v0.3.5
-[0.3.4]: https://github.com/release-art/proofpress/compare/v0.3.3...v0.3.4
-[0.3.3]: https://github.com/release-art/proofpress/compare/v0.3.2...v0.3.3
-[0.3.0]: https://github.com/release-art/proofpress/compare/v0.1.0...v0.3.0
-[0.1.0]: https://github.com/release-art/proofpress/releases/tag/v0.1.0
+[Unreleased]: https://github.com/release-art/proof-pdf/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/release-art/proof-pdf/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/release-art/proof-pdf/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/release-art/proof-pdf/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/release-art/proof-pdf/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/release-art/proof-pdf/compare/v0.4.0...v0.5.0
+[0.4.0]: https://github.com/release-art/proof-pdf/compare/v0.3.8...v0.4.0
+[0.3.8]: https://github.com/release-art/proof-pdf/compare/v0.3.7...v0.3.8
+[0.3.7]: https://github.com/release-art/proof-pdf/compare/v0.3.6...v0.3.7
+[0.3.6]: https://github.com/release-art/proof-pdf/compare/v0.3.5...v0.3.6
+[0.3.5]: https://github.com/release-art/proof-pdf/compare/v0.3.4...v0.3.5
+[0.3.4]: https://github.com/release-art/proof-pdf/compare/v0.3.3...v0.3.4
+[0.3.3]: https://github.com/release-art/proof-pdf/compare/v0.3.2...v0.3.3
+[0.3.0]: https://github.com/release-art/proof-pdf/compare/v0.1.0...v0.3.0
+[0.1.0]: https://github.com/release-art/proof-pdf/releases/tag/v0.1.0

@@ -28,10 +28,10 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/release-art/proofpress"
-Repository = "https://github.com/release-art/proofpress"
-Issues = "https://github.com/release-art/proofpress/issues"
-Changelog = "https://github.com/release-art/proofpress/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/release-art/proof-pdf"
+Repository = "https://github.com/release-art/proof-pdf"
+Issues = "https://github.com/release-art/proof-pdf/issues"
+Changelog = "https://github.com/release-art/proof-pdf/blob/main/CHANGELOG.md"
 
 [project.scripts]
 proof-pdf = "proof_pdf.cli:pdf_app"
