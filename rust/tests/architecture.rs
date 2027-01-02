@@ -43,7 +43,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // The Python module sits beside the tiers: it hands whole files to the checks and reports back.
     ("python", &["findings", "checks", "cli", "writer", "preview", "extract"]),
     // The command line, like the Python module, hands whole files to the checks and reports back.
-    ("cli", &["pipeline", "findings", "checks", "pdfa", "repair"]),
+    ("cli", &["pipeline", "findings", "checks", "pdfa", "repair", "dieline"]),
     // Repair changes a document until the checks, PDF/A's and where asked PDF/X's, pass it, and writes it. A file that does not open it reads from
     // the bytes up.
     (
@@ -51,6 +51,13 @@ const ALLOWED: &[(&str, &[&str])] = &[
         &[
             "pipeline", "findings", "syntax", "filters", "file", "document", "common", "content", "graphics", "checks",
             "pdfa", "writer", "preview",
+        ],
+    ),
+    // Cut and crease lines are taken out of a document with the means `repair` has to change one.
+    (
+        "dieline",
+        &[
+            "pipeline", "findings", "document", "common", "content", "graphics", "repair", "writer",
         ],
     ),
     // What `extract` recovers, read from tiers 5 to 8; vector pieces are written with the writer.

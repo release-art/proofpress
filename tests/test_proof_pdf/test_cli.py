@@ -9,6 +9,7 @@ import json
 import pathlib
 import shutil
 
+import pikepdf
 import pytest
 import typer.testing
 
@@ -57,6 +58,27 @@ class TestRepairCommand:
         result = runner.invoke(cli.pdf_app, ["repair", "--help"])
         assert result.exit_code == 0
         assert "--flavour" in result.stdout
+
+
+class TestDielineCommand:
+    def test_the_lines_and_the_rest_are_written_apart(self, runner, tmp_path):
+        printed, drawing = tmp_path / "print.pdf", tmp_path / "cut.dxf"
+        source = tmp_path / "box.pdf"
+        with pikepdf.new() as pdf:
+            page = pdf.add_blank_page(page_size=(144, 72))
+            ink = pikepdf.Object.parse(
+                b"[/Separation /a:cut /DeviceGray << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>]"
+            )
+            page.Resources = pikepdf.Dictionary(ColorSpace=pikepdf.Dictionary(Cut=ink))
+            page.Contents = pdf.make_stream(b"0 0 9 9 re f /Cut CS 1 SCN 0 0 72 36 re S")
+            pdf.save(source)
+        args = ["dieline", str(source), "--ink", "a:cut", "--print", str(printed), "--dxf", str(drawing), "--json"]
+        result = runner.invoke(cli.pdf_app, args)
+        assert result.exit_code == 0, result.output
+        assert json.loads(result.stdout)["inks"][0]["outlines"] == 1
+        assert "25.400000" in drawing.read_text()
+        with pikepdf.open(printed) as pdf:
+            assert pdf.pages[0].Contents.read_bytes().split() == b"0 0 9 9 re f".split()
 
 
 class TestVerifyCommand:

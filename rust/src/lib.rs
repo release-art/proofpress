@@ -11,6 +11,7 @@ pub mod checks;
 pub mod cli;
 mod common;
 pub mod content;
+pub mod dieline;
 pub mod document;
 #[cfg(feature = "extract")]
 pub mod extract;

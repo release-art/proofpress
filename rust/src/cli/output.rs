@@ -43,7 +43,7 @@ impl Style {
 }
 
 /// The most unjudged checks named one by one; more are counted.
-const MAX_LISTED: usize = 10;
+pub(crate) const MAX_LISTED: usize = 10;
 
 /// Each file's report, then the summary.
 pub(crate) fn text(reports: &[FileReport], o: &Verify, plan: &Plan, style: &Style) -> String {

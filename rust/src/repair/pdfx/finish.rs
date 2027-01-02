@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::super::content::contents;
 use super::super::draft::{Draft, Spot, reference};
 use super::paint::alone;
-use super::plates::{first, painted};
 use super::samples::{self, Samples};
 use super::{ASKED, Print};
 use crate::checks::ink::is_white;
@@ -125,12 +124,12 @@ fn edited(draft: &Draft, data: &[u8], edits: &BTreeMap<usize, Edit>) -> (Vec<u8>
     // How many numbers a colour has matters to nothing here.
     for item in content::read(&[data], draft.doc.limits(), &|_| None).items {
         let Item::Op(op) = &item else { continue };
-        let (start, end) = (first(op), op.at.offset + op.name.len());
+        let (start, end) = (op.start(), op.at.offset + op.name.len());
         if matches!(op.name.as_slice(), b"m" | b"re") {
             path.get_or_insert(start);
         }
         clips |= matches!(op.name.as_slice(), b"W" | b"W*");
-        let is_path = painted(&op.name).is_some();
+        let is_path = op.paints().is_some();
         if let Some(edit) = edits.get(&op.at.offset) {
             states.extend(edit.white.map(|stroke| (false, stroke)));
             let white = edit

@@ -50,7 +50,7 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 - **K-only text** (opt-in, `--k-only-text`): text painted with any ink but K (a four-colour build, RGB, a spot or a pattern) is an error.
 - **Proofing** (the text and lines a page paints, measured in page points; see below).
 
-`repair` makes a valid PDF/A of a PDF, and PDF/X-4, X-3 or X-1a if asked ([below](#repair-to-pdfa-and-pdfx)). `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
+`repair` makes a valid PDF/A of a PDF, and PDF/X-4, X-3 or X-1a if asked ([below](#repair-to-pdfa-and-pdfx)). `dieline` takes cut and crease lines out of a PDF, for the press and for the cutter ([below](#cut-and-crease-lines)). `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
 
 ```zsh
 pip install proof-pdf          # Python 3.11+; gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
@@ -64,11 +64,12 @@ proof-pdf verify report.pdf --no-pdfx --pdfa --flavour 2b   # PDF/A alone, as ve
 proof-pdf repair report.pdf -o report-a.pdf                 # a valid PDF/A-2b in a new file, or the reason there is none
 proof-pdf repair job.pdf -o job-x4.pdf --pdfx x4 --cmyk-profile ISOcoated_v2_eci.icc --output-condition FOGRA39   # for print
 proof-pdf repair job.pdf -o job-x1a.pdf --pdfx x1a-2001 --to-cmyk --max-ink 240 --cmyk-profile ISOcoated_v2_eci.icc --output-condition FOGRA39
+proof-pdf dieline box.pdf --ink Crease --ink CutContour --print print.pdf --dxf cutter.dxf   # artwork and lines apart
 proof-pdf preview card.pdf --dpi 150
 proof-pdf --version                       # version, plus the commit when built from an image
 ```
 
-Without Python, the Rust `proof-pdf` runs `verify` and `repair` on its own (`inspect`, `preview`, `extract`, `crop`, `layout` and
+Without Python, the Rust `proof-pdf` runs `verify`, `repair` and `dieline` on its own (`inspect`, `preview`, `extract`, `crop`, `layout` and
 `texlog` need the Python package):
 
 ```zsh
@@ -165,6 +166,49 @@ colours and the look alone. All of them need `--pdfx`, and text and drawings sta
 
 Of the 44,608 PDFs of our test base it made 40,967 valid and refused 3,017 with the reason, and veraPDF passes every
 file it wrote. The details, and the figures beside those of another converter, are in [docs/benchmarks.md](docs/benchmarks.md#repair).
+
+### Cut and crease lines
+
+`proof-pdf dieline FILE --ink NAME...` takes a PDF whose cut and crease lines are drawn in spot inks of their own, and writes the
+file without them for the press, and the lines alone for the cutter:
+
+```zsh
+proof-pdf dieline box.pdf --ink 'example:crease' --ink 'example:cut' \
+  --print print.pdf --lines crease.pdf --lines cut.pdf --dxf cutter.dxf
+```
+
+Only the files you name are written. Nothing is written when anything is refused.
+
+| Option | What it does |
+|---|---|
+| `--ink NAME` | An ink the lines are in, by its exact name. Repeat it: the order given is the order they are drawn in, so creases go first |
+| `--print PDF` | The file without those inks. Images, fonts and everything else are copied as they are, and nothing is converted |
+| `--lines PDF` | The lines alone, curves and all, on pages of the same size. Give it once for all inks, or once for each `--ink` |
+| `--dxf DXF` | The lines as DXF, a layer for each ink. Once for all inks, or once for each. `{page}` in the name stands for the page number, which is needed when there are lines on more than one page |
+| `--pen N` | The pen of each `--ink`, 1 to 255, in the same order. 1, 2, 3 and so on without it |
+| `--scale FACTOR` | The size of the DXF beside that of the PDF: 10 for artwork at 1:10 |
+| `--tolerance-mm MM` | How far a DXF's straight pieces may be off the curve they stand for, after scaling. 0.001 without it |
+| `--json` | The report as data, with each DXF's page size, finished size, scale and layers |
+
+**The DXF** is release 12 (`AC1009`), which every reader knows:
+
+- **Units** are millimetres. Release 12 has no field for that, so a comment in the file says it; tell your software if it asks.
+- **The origin** is the bottom-left corner of the page's `MediaBox`, as the page is seen: after `/Rotate`, with x to the right and y
+  up. Neither the trim nor the crop box moves it. `$LIMMIN` is always 0, 0 and `$LIMMAX` the page's width and height, and `--json` gives the finished size in the same
+  numbers (`trim`: left, bottom, right, top), so another origin is a subtraction away. All of these are after `--scale`.
+- **Each outline is one `POLYLINE`** of straight pieces, with flag 70 set to 1 when it is closed. Its first point is not repeated at the end.
+- **Each ink is a layer**, in the order of `--ink`, and its pen is the layer's colour number. The layer has the ink's name with
+  everything but letters, digits, `$`, `-` and `_` made `_`, cut to 31 characters: `example:cut` is `example_cut`. Two inks that
+  would share a layer are refused.
+- Coordinates have six decimals, and the same file and options always give the same bytes.
+
+**What is refused**, with the page and the place: a fill, text, an image, a shading or a pattern in one of the inks; a colour mixed of one of them
+and others; a line with a tint of 0% or cut off by a clip, since not all of it shows; an ink the file does not have; and an ink
+in an annotation, a soft mask or a form that no page draws. An area filled in another ink keeps its fill and loses only the line. Empty paths and single points are
+passed over, and the report counts them.
+
+Dashed lines are solid in the DXF, and the report says how many there are. Lines on a hidden layer are taken like any others. What a design program keeps of its own
+in the file (Illustrator's private data, a prepress system's list of inks) is copied unread: it does not print, but the print file may still show the lines if you open it there.
 
 ### Checks
 

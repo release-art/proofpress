@@ -437,6 +437,8 @@ Our own, on the object model:
   pixel-identical.
 - **`repair` writes the whole document** with it, as PDF 1.7 and with the trailer `/ID` PDF/A asks for. A stream it gave new data is
   written with that.
+- **`dieline` changes a document the same way** and writes it at its own version. Only the contents that use the inks, and the
+  resources that name them, differ from the original; the lines go to a new file of their own (`rust/src/dieline.rs`) and to DXF (`dieline/dxf.rs`).
 - **Copying between documents** goes through a graft map, walked with an explicit stack. A copied page resolves its inherited
   `/Resources`, `/MediaBox` and `/Rotate`, drops `/Parent`, `/Annots` and `/StructParents`, and writes a dangling reference as `null`.
 - **Unused resources are pruned** with a tier-6 listener that records the names used; if a content stream is damaged, every resource

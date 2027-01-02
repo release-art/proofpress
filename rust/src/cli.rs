@@ -6,6 +6,7 @@
 
 mod args;
 pub(crate) mod config;
+mod dieline;
 mod output;
 mod repair;
 pub(crate) mod run;
@@ -57,6 +58,7 @@ pub fn main(args: impl IntoIterator<Item = OsString>, out: &mut dyn Write, err: 
     let mut options = match cli.command {
         Command::Verify(options) => options,
         Command::Repair(options) => return finish(repair::run(&options, out), err),
+        Command::Dieline(options) => return finish(dieline::run(&options, out), err),
     };
     let configured = if cli.no_config {
         Ok(options.output.show_profile.then(String::new))
@@ -158,7 +160,7 @@ pub(crate) mod tests {
     pub(crate) fn options(words: &[&str]) -> Option<Box<Verify>> {
         match Cli::try_parse_from(words).unwrap().command {
             Command::Verify(options) => Some(options),
-            Command::Repair(_) => None,
+            Command::Repair(_) | Command::Dieline(_) => None,
         }
     }
 

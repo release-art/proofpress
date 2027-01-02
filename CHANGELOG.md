@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `dieline` takes cut and crease lines, drawn in spot inks of their own, out of a PDF. It writes the file without those inks for the press,
+  and the lines as PDF and as DXF for the cutter: a closed or open polyline for each outline, a layer for each ink, in millimetres
+  from the page's bottom-left corner. Anything in those inks that is not a line is refused.
+
 ## [0.8.0] - 2027-01-02
 
 `repair` can now do what printers ask for beyond PDF/X-4. Each of these changes how a job prints, so each is an option of its own.
@@ -413,7 +421,7 @@ First release.
 - Weekly Docker image builds, with `:latest`, `:tl2025` and a `:<version>` tag per release. Each image records its
   commit, and `proof-pdf --version` shows it.
 
-[Unreleased]: https://github.com/release-art/proofpress/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/release-art/proofpress/compare/v0.8.0...HEAD
 [0.8.0]: https://github.com/release-art/proofpress/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/release-art/proofpress/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/release-art/proofpress/compare/v0.5.0...v0.6.0

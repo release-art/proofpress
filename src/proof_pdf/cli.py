@@ -139,6 +139,15 @@ def repair_cmd(ctx: typer.Context) -> None:
     _run_core(ctx, "repair")
 
 
+@pdf_app.command("dieline", context_settings=_CORE_OPTIONS, add_help_option=False)
+def dieline_cmd(ctx: typer.Context) -> None:
+    """Take cut and crease lines out of a PDF, and write the lines as PDF and DXF (see dieline --help).
+
+    The command is the Rust core's: its options and reports are documented by ``proof-pdf dieline --help``.
+    """
+    _run_core(ctx, "dieline")
+
+
 @pdf_app.command("inspect")
 def inspect_cmd(
     files: PathsArg = None,

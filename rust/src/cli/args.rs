@@ -32,6 +32,44 @@ pub(crate) enum Command {
     Verify(Box<Verify>),
     /// Make a PDF valid PDF/A and say what was changed, or say why it cannot be. Reads no config file.
     Repair(Box<Repair>),
+    /// Take cut and crease lines out of a PDF: the file without their inks, and the lines as PDF and DXF. Reads no config
+    /// file.
+    Dieline(Box<Dieline>),
+}
+
+/// The `dieline` command's options.
+#[derive(Debug, Args)]
+pub(crate) struct Dieline {
+    /// The PDF with the lines. It is never written over.
+    pub(crate) file: PathBuf,
+    /// A spot ink that lines are drawn in, by its exact name. Repeatable: the order given is the order the inks are drawn
+    /// in, so give creases before cuts.
+    #[arg(long, required = true, value_name = "NAME")]
+    pub(crate) ink: Vec<String>,
+    /// The pen of an ink, 1 to 255, which is the colour number of its DXF layer. Once for each --ink, in the same order; 1,
+    /// 2, 3 and so on when not given.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
+    pub(crate) pen: Vec<u8>,
+    /// Where the PDF without the inks goes.
+    #[arg(long, value_name = "PDF")]
+    pub(crate) print: Option<PathBuf>,
+    /// Where a PDF of the lines alone goes: once for all inks, or once for each --ink, in the same order.
+    #[arg(long, value_name = "PDF")]
+    pub(crate) lines: Vec<PathBuf>,
+    /// Where a DXF of the lines goes, in millimetres from the bottom-left corner of the page, a layer for each ink: once
+    /// for all inks, or once for each --ink, in the same order. {page} in it stands for the page number, which a file with
+    /// lines on more than one page needs.
+    #[arg(long, value_name = "DXF")]
+    pub(crate) dxf: Vec<PathBuf>,
+    /// The size of the DXF beside that of the PDF, e.g. 10 for artwork at 1:10. The PDFs stay as they are.
+    #[arg(long, value_name = "FACTOR", default_value_t = 1.0)]
+    pub(crate) scale: f64,
+    /// How far the straight lines of a DXF may be off the curves they stand for, in millimetres, after --scale.
+    #[arg(long, value_name = "MM", default_value_t = 0.001)]
+    pub(crate) tolerance_mm: f64,
+    /// Report as JSON.
+    #[arg(long)]
+    pub(crate) json: bool,
 }
 
 /// The `repair` command's options.

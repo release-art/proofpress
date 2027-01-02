@@ -245,7 +245,7 @@ fn fonts_in(folder: &Path, wanted: &BTreeSet<String>) -> std::io::Result<Vec<(Pa
 }
 
 /// Write the whole file or none of it: beside its place first, then into it.
-fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(super) fn write(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut name = path.file_name().unwrap_or_default().to_owned();
     name.push(format!(".{}.tmp", std::process::id()));
     let beside = path.with_file_name(name);

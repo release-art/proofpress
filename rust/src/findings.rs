@@ -235,6 +235,14 @@ impl Location {
             _ => None,
         }
     }
+
+    /// The page it is, counted from 1.
+    pub(crate) fn page(&self) -> Option<u32> {
+        match self {
+            Self::Page(number) => Some(*number),
+            _ => None,
+        }
+    }
 }
 
 /// Something a check found.
@@ -307,10 +315,7 @@ impl Finding {
     /// The same finding, located by `chain`; its page is the last page in the chain.
     #[must_use]
     pub fn at(mut self, chain: Vec<Location>) -> Self {
-        self.page = chain.iter().rev().find_map(|l| match l {
-            Location::Page(n) => Some(*n),
-            _ => None,
-        });
+        self.page = chain.iter().rev().find_map(Location::page);
         self.chain = chain;
         self
     }

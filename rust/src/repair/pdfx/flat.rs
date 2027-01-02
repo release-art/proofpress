@@ -947,7 +947,7 @@ fn neutral(draft: &mut Draft) {
 /// A file of page `index` of `file` alone, upright and uncut.
 fn single(file: &[u8], index: usize, media: Rect, draft: &Draft) -> Option<Vec<u8>> {
     let doc = Document::open(file, draft.doc.limits()).ok();
-    doc.map(|doc| written(&by_itself(doc, index, media).doc))
+    doc.map(|doc| written(&by_itself(doc, index, media).doc, b"1.7"))
 }
 
 fn by_itself(doc: Document, index: usize, media: Rect) -> Draft {
@@ -1189,7 +1189,7 @@ impl<'a> View<'a> {
         self.plates.draft.remove(&self.group, b"Filter");
         self.plates.draft.doc.set_data(self.group.num, made.out.clone());
         self.plates.own_resources(&self.group, &self.resources, made);
-        let file = written(&self.plates.draft.doc);
+        let file = written(&self.plates.draft.doc, b"1.7");
         let sides = areas.iter().map(|area| [area.x0, area.y0, area.x1, area.y1]);
         crop(&file, dpi, &sides.collect::<Vec<_>>())
     }
