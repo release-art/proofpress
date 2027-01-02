@@ -3,6 +3,7 @@
 //! the enumerated CMYK space, each as interleaved 8-bit samples as stored (no Adobe inversion). Nothing else decodes,
 //! and damaged data does not decode at all: Pillow refuses a truncated image.
 
+use hayro_jbig2::{Decoder, Globals, Page};
 use hayro_jpeg2000::{DecodeSettings, DecoderContext, Image};
 use zune_jpeg::JpegDecoder;
 use zune_jpeg::zune_core::bytestream::ZCursor;
@@ -81,6 +82,46 @@ pub(crate) fn jpx_cmyk(data: &[u8]) -> Option<Vec<u8>> {
     }
     let mut context = DecoderContext::default();
     Some(image.decode(&mut context).ok()?.data_u8())
+}
+
+/// JBIG2 data, with its globals, as gray samples, black 0: `width` by `height`, whatever size the data gives, its rows cut
+/// or padded white to fit; that size where they are not known.
+pub(crate) fn jbig2_gray(
+    data: &[u8],
+    globals: Option<&[u8]>,
+    width: Option<u32>,
+    height: Option<u32>,
+) -> Option<(u32, u32, Vec<u8>)> {
+    struct Gray(Vec<u8>);
+    impl Decoder for Gray {
+        fn push_pixel(&mut self, black: bool) {
+            self.0.push(if black { 0 } else { 255 });
+        }
+        fn push_pixel_chunk(&mut self, black: bool, chunk_count: u32) {
+            let n = 8 * chunk_count as usize;
+            self.0.extend(std::iter::repeat_n(if black { 0 } else { 255 }, n));
+        }
+        fn next_line(&mut self) {}
+    }
+    let settings = hayro_jbig2::DecodeSettings::default();
+    let globals = globals.and_then(|g| Globals::new(g, &settings).ok());
+    let mut gray = Gray(Vec::new());
+    let page = Page::new_embedded(data, globals.as_ref(), &settings)
+        .ok()
+        .filter(|page| page.decode(&mut gray).is_ok())?;
+    let (width, height) = (width.unwrap_or(page.width()), height.unwrap_or(page.height()));
+    let stride = page.width() as usize;
+    let samples = (0..height as usize)
+        .flat_map(|y| (0..width as usize).map(move |x| (y, x)))
+        .map(|(y, x)| {
+            if x < stride {
+                gray.0.get(y * stride + x).copied().unwrap_or(255)
+            } else {
+                255
+            }
+        })
+        .collect();
+    Some((width, height, samples))
 }
 
 #[cfg(test)]

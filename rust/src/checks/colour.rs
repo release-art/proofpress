@@ -6,7 +6,8 @@
 //! `Separation` or `DeviceN` into itself, its alternate and the separations of its `/Colorants`.
 
 use super::Settings;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 
 use super::info::per_level;
 use super::{intent, jpx, x4p};
@@ -221,16 +222,17 @@ pub(super) fn group_spaces(doc: &Document, settings: &Settings) -> Vec<Finding> 
 /// where it was painted.
 struct IccLeaf {
     num: Option<u32>,
-    data: Option<Vec<u8>>,
+    data: Option<Rc<[u8]>>,
     channels: usize,
     used: Use,
     via: Via,
     frames: Vec<Location>,
 }
 
-/// Every `ICCBased` leaf of every use.
+/// Every `ICCBased` leaf of every use, those of one profile stream sharing its data.
 fn icc_leaves(doc: &Document) -> Vec<IccLeaf> {
     let mut out = Vec::new();
+    let mut profiles: BTreeMap<u32, Option<Rc<[u8]>>> = BTreeMap::new();
     for (used, frames) in uses(doc) {
         let mut found = Vec::new();
         leaves(doc, &used.space, Via::Direct, 0, &mut found);
@@ -240,7 +242,10 @@ fn icc_leaves(doc: &Document) -> Vec<IccLeaf> {
                 Value::Reference(n, _) => Some(n),
                 _ => None,
             });
-            let data = num.and_then(|n| doc.stream_data(n));
+            let data = num.and_then(|n| {
+                let read = || doc.stream_data(n).map(Rc::from);
+                profiles.entry(n).or_insert_with(read).clone()
+            });
             let channels = graphics::components(doc, leaf.space).unwrap_or(0);
             out.push(IccLeaf {
                 num,
@@ -489,6 +494,7 @@ type Same<'a> = dyn Fn(Option<u32>, Option<&[u8]>) -> Option<bool> + 'a;
 fn same_as_intent(doc: &Document, same: &Same<'_>) -> (Vec<Finding>, bool) {
     let mut out = Vec::new();
     let mut unknown = false;
+    let mut told = BTreeMap::new();
     for IccLeaf {
         num,
         data,
@@ -501,7 +507,7 @@ fn same_as_intent(doc: &Document, same: &Same<'_>) -> (Vec<Finding>, bool) {
         if channels != 4 {
             continue;
         }
-        match same(num, data.as_deref()) {
+        match *told.entry(num).or_insert_with(|| same(num, data.as_deref())) {
             Some(true) => {
                 let how = if used.defaulted {
                     "a DefaultCMYK"

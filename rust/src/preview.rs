@@ -98,12 +98,23 @@ pub(crate) fn compare(
         let Some(new) = after.pages().get(index) else {
             return Some(1.0);
         };
-        let old = guarded(index + 1, || paint(old?, &caches.0, dpi, None)).ok().flatten();
-        let new = guarded(index + 1, || paint(new, &caches.1, dpi, None)).ok().flatten();
+        // Of a page that grew, for bleed, what is left of it once it is cut.
+        let media = old.map(Page::media_box);
+        let sides = |r: Rect| [r.x0, r.y0, r.x1, r.y1].map(f64::to_bits);
+        let grown = media.filter(|media| sides(*media) != sides(new.media_box()));
+        let cut = grown.and_then(|media| {
+            let own = |key: &[u8]| new.raw().get::<Rect>(key);
+            let cut = own(b"TrimBox").or_else(|| own(b"ArtBox"))?;
+            let holds = |r: Rect| r.x0 <= cut.x0 && r.y0 <= cut.y0 && r.x1 >= cut.x1 && r.y1 >= cut.y1;
+            (holds(media) && holds(new.media_box())).then_some(cut)
+        });
+        let painted = |page, cache| guarded(index + 1, || paint(page, cache, dpi, cut, None)).ok().flatten();
+        let old = old.and_then(|old| painted(old, &caches.0));
+        let new = painted(new, &caches.1);
         let (mut old, new) = old.zip(new)?;
         if blank(&old) && old.data() != new.data() {
             let page = plain.as_ref().and_then(|file| file.pages().get(index));
-            let drawn = page.map(|page| guarded(index + 1, || paint(page, &caches.2, dpi, None)));
+            let drawn = page.map(|page| guarded(index + 1, || paint(page, &caches.2, dpi, cut, None)));
             old = drawn.and_then(|drawn| drawn.ok().flatten()).unwrap_or(old);
         }
         if (old.width(), old.height()) != (new.width(), new.height()) {
@@ -117,6 +128,30 @@ pub(crate) fn compare(
         Some(differ.count() as f64 / old.data().len() as f64)
     });
     Ok(shares.collect())
+}
+
+/// A part of a page as it looks on white: its pixels, by rows from the top.
+pub(crate) struct Picture {
+    pub(crate) width: usize,
+    pub(crate) height: usize,
+    pub(crate) data: Vec<[u8; 3]>,
+}
+
+/// `areas` of the first page of the PDF `bytes` at `dpi`; `None` when one cannot be rendered.
+pub(crate) fn crop(bytes: &[u8], dpi: f64, areas: &[[f64; 4]]) -> Option<Vec<Picture>> {
+    let pdf = open(bytes).ok();
+    let page = pdf.as_ref().and_then(|pdf| pdf.pages().first())?;
+    let cache = RenderCache::new();
+    let paint = |&[x0, y0, x1, y1]: &[f64; 4]| {
+        let area = Rect { x0, y0, x1, y1 };
+        guarded(1, || paint(page, &cache, dpi, Some(area), None)).ok().flatten()
+    };
+    let picture = |pixels: Pixmap| Picture {
+        width: pixels.width().into(),
+        height: pixels.height().into(),
+        data: pixels.data().iter().map(|pixel| [pixel.r, pixel.g, pixel.b]).collect(),
+    };
+    areas.iter().map(|area| paint(area).map(picture)).collect()
 }
 
 /// Run `render` for page `number`, turning a panic inside `hayro` into an error, so that nothing panics into the
@@ -135,13 +170,19 @@ fn guarded<T>(number: usize, render: impl FnOnce() -> T) -> Result<T, RenderErro
 /// `page` as a PNG at `dpi` on white, with `guides`; `None` when it would be empty or too large for a pixmap, the one
 /// case in which encoding a PNG into memory fails too.
 fn render_page<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, dpi: f64, guides: Option<Guides>) -> Option<Vec<u8>> {
-    paint(page, cache, dpi, guides)?.into_png().ok()
+    paint(page, cache, dpi, None, guides)?.into_png().ok()
 }
 
-/// `page` as [`render_page`] encodes it.
-fn paint<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, dpi: f64, guides: Option<Guides>) -> Option<Pixmap> {
+/// `page`, or the `area` of it, as [`render_page`] encodes it.
+fn paint<'a>(
+    page: &'a Page<'a>,
+    cache: &RenderCache<'a>,
+    dpi: f64,
+    area: Option<Rect>,
+    guides: Option<Guides>,
+) -> Option<Pixmap> {
     let scale = dpi / PT_PER_IN;
-    let media = page.media_box();
+    let media = area.unwrap_or(page.media_box());
     let (width, height) = match page.rotation() {
         Rotation::None | Rotation::Flipped => (media.x1 - media.x0, media.y1 - media.y0),
         Rotation::Horizontal | Rotation::FlippedHorizontal => (media.y1 - media.y0, media.x1 - media.x0),
@@ -319,6 +360,11 @@ mod tests {
             "0 0 1 rg 0 0 50 50 re f",
             "",
         )
+    }
+
+    #[test]
+    fn what_is_no_pdf_has_no_parts() {
+        assert!(crop(b"no PDF", 72.0, &[[0.0, 0.0, 9.0, 9.0]]).is_none());
     }
 
     #[test]

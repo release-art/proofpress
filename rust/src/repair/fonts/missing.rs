@@ -1,7 +1,7 @@
 //! Fonts a file names and does not have: another takes its place, with the glyphs for the same text, each as wide as the
 //! dictionary says, so that no line of text moves.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use hayro_font::StandardFont;
 use read_fonts::ps::cff::CffFontRef;
@@ -14,7 +14,7 @@ use crate::common::encoding::Base;
 use crate::common::sfnt;
 use crate::document::{Dict, Form, Object, Value};
 use crate::pdfa::fonts::program::{Format, Program};
-use crate::pdfa::fonts::{Shown, names};
+use crate::pdfa::fonts::{Shown, names as glyph_names};
 use crate::repair::draft::{Draft, Spot};
 
 /// A font to embed.
@@ -111,6 +111,31 @@ fn built_in(named: &str) -> Option<StandardFont> {
     }
 }
 
+/// The names of a font: those for `PostScript`, then its full ones.
+fn names_of(font: &FontRef<'_>) -> Vec<String> {
+    let table = font.name().ok();
+    let named = |wanted: u16| {
+        let records = table.iter().flat_map(|table| {
+            let records = table.name_record().iter();
+            records.filter_map(|record| {
+                let name = record.string(table.string_data()).ok();
+                name.map(|name| (record.name_id(), name))
+            })
+        });
+        records
+            .filter(move |(id, _)| id.to_u16() == wanted)
+            .map(|(_, name)| name.to_string())
+    };
+    [6, 4].into_iter().flat_map(named).collect()
+}
+
+/// `names` as [`plain`] has them, but for those with letters that leaves out: a bold font whose name says so in Russian
+/// would be the regular one.
+fn known<'a>(names: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let names = names.into_iter().filter(|name| name.is_ascii()).map(|name| plain(name));
+    names.filter(|name| !name.is_empty()).collect()
+}
+
 impl Font {
     /// Read a TrueType or OpenType font.
     ///
@@ -124,16 +149,8 @@ impl Font {
         if font.os2().is_ok_and(|os2| os2.fs_type() & 0xF == RESTRICTED) {
             return Err("its licence bits say that it may not be embedded");
         }
-        let table = font.name().map_err(|_| UNREADABLE)?;
-        // The full name and the PostScript name.
-        let named = |wanted: u16| {
-            let mut records = table
-                .name_record()
-                .iter()
-                .filter(|record| record.name_id().to_u16() == wanted);
-            records.find_map(|record| record.string(table.string_data()).ok().map(|name| name.to_string()))
-        };
-        let given: Vec<String> = [6, 4].into_iter().filter_map(named).collect();
+        font.name().map_err(|_| UNREADABLE)?;
+        let given = names_of(&font);
         let name = given
             .first()
             .map(|name| name.replace(' ', ""))
@@ -149,9 +166,19 @@ impl Font {
             None => (Format::TrueType, data.to_owned()),
         };
         Self::made(name, format, own, Some(texts)).map(|font| Self {
-            known: given.iter().map(|name| plain(name)).collect(),
+            known: known(&given),
             ..font
         })
+    }
+
+    /// Read the fonts in `data`, a font or a collection of them, that have a name of `wanted`, however that is written.
+    #[must_use]
+    pub fn named(data: &[u8], wanted: &BTreeSet<String>) -> Vec<Result<Self, &'static str>> {
+        let wanted = known(wanted);
+        let is_wanted = |font: &FontRef<'_>| known(&names_of(font)).iter().any(|name| wanted.contains(name));
+        let fonts = sfnt::fonts(data).filter(is_wanted);
+        let alone = fonts.map(|font| sfnt::alone(&font, Vec::new()));
+        alone.map(|font| Self::read(&font.unwrap_or_default())).collect()
     }
 
     fn made(
@@ -186,7 +213,7 @@ impl Font {
         let mut texts = texts.unwrap_or_default();
         if let Outlines::Cff(names) = &outlines {
             for (gid, name) in (0..).zip(names) {
-                if let Some(text) = names::text(&String::from_utf8_lossy(name)) {
+                if let Some(text) = glyph_names::text(&String::from_utf8_lossy(name)) {
                     texts.entry(text).or_insert(gid);
                 }
             }
@@ -291,10 +318,13 @@ fn assumed(codes: &[Shown], fallback: Base) -> Vec<Shown> {
         let own = || {
             u8::try_from(shown.code)
                 .ok()
-                .map(|code| names::base_name(fallback, code))
+                .map(|code| glyph_names::base_name(fallback, code))
         };
         let glyph = shown.glyph.clone().or_else(own);
-        let text = shown.text.clone().or_else(|| glyph.as_deref().and_then(names::text));
+        let text = shown
+            .text
+            .clone()
+            .or_else(|| glyph.as_deref().and_then(glyph_names::text));
         Shown {
             glyph,
             text,
@@ -304,12 +334,24 @@ fn assumed(codes: &[Shown], fallback: Base) -> Vec<Shown> {
     codes.collect()
 }
 
+/// The names the file has for the font at `font`: its own, and that of the font it is made of, which lacks the name of the
+/// encoding.
+pub(super) fn names(draft: &Draft, font: &Spot) -> Vec<String> {
+    let spots = [font.clone(), own(draft, font)];
+    let names = spots.iter().filter_map(|spot| draft.name(spot, b"BaseFont"));
+    names.map(|name| String::from_utf8_lossy(name).into_owned()).collect()
+}
+
 /// Embed another font for the one at `font`, which shows `codes` and has no program.
 pub(super) fn mend(draft: &mut Draft, font: &Spot, codes: &[Shown], given: &[Font]) {
     let base = String::from_utf8_lossy(draft.name(font, b"BaseFont").unwrap_or_default()).into_owned();
-    let own_font = given.iter().find(|font| font.known.contains(&plain(&base))).cloned();
-    let named = built_in(&base);
-    let symbols = match named.filter(|_| own_font.is_none()) {
+    let names = known(&names(draft, font));
+    let own_font = given
+        .iter()
+        .find(|font| names.iter().any(|name| font.known.contains(name)));
+    let own_font = own_font.cloned();
+    let standard = built_in(&base);
+    let symbols = match standard.filter(|_| own_font.is_none()) {
         Some(StandardFont::Symbol) => Some(SYMBOL),
         Some(StandardFont::ZapfDingBats) => Some(DINGBATS),
         _ => None,
@@ -322,7 +364,7 @@ pub(super) fn mend(draft: &mut Draft, font: &Spot, codes: &[Shown], given: &[Fon
     };
     let blank = |shown: &Shown| is_blank(shown.glyph.as_deref(), shown.text.as_deref());
     let seen = codes.iter().any(|shown| shown.visible && !blank(shown));
-    let standard = named.or((!seen).then_some(StandardFont::Helvetica));
+    let standard = standard.or((!seen).then_some(StandardFont::Helvetica));
     let made = || {
         let standard = standard?;
         let data = standard.get_font_data().0.as_ref().as_ref().to_vec();
@@ -340,7 +382,7 @@ pub(super) fn mend(draft: &mut Draft, font: &Spot, codes: &[Shown], given: &[Fon
             format!(", for text with \u{201C}{sample}\u{201D},")
         };
         draft.refuse(format!(
-            "the font {base}{sample} is not in the file; give it with --font FILE to have it embedded"
+            "the font {base}{sample} is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
         ));
         return;
     };
@@ -677,6 +719,50 @@ mod tests {
     }
 
     #[test]
+    fn a_font_is_found_by_its_very_name() {
+        let own = names_of(&FontRef::new(TTF).unwrap());
+        let wanted = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        let found = |data: &[u8], names: &[&str]| Font::named(data, &wanted(names));
+        assert_eq!(found(TTF, &["Garamond", "ABCDEF+*"]).len(), 0);
+        let name = format!("ABCDEF+{}", own[0].replace(' ', ""));
+        found(TTF, &[&name]).remove(0).unwrap();
+        let names = ["Own Font \u{416}", "Own Font, Bold", "-"].map(str::to_owned);
+        assert_eq!(known(&names), ["ownfontbold"]);
+        // In a collection: its table offsets count from the start of the file.
+        let mut face = TTF.to_vec();
+        let count = usize::from(u16::from_be_bytes([TTF[4], TTF[5]]));
+        for record in face[12..12 + 16 * count].as_chunks_mut::<16>().0 {
+            let offset = u32::from_be_bytes(record[8..12].try_into().unwrap()) + 16;
+            record[8..12].copy_from_slice(&offset.to_be_bytes());
+        }
+        let head = b"ttcf\0\x01\0\0\0\0\0\x01\0\0\0\x10";
+        let several = [head.as_slice(), &face].concat();
+        let font = found(&several, &[&name]).remove(0).unwrap();
+        assert_eq!(
+            (&font.name, font.widths.len()),
+            (&own[0].replace(' ', ""), Font::read(TTF).unwrap().widths.len())
+        );
+        assert_eq!(found(b"no font", &[&name]).len(), 0);
+    }
+
+    #[test]
+    fn a_font_made_of_another_is_known_by_that_ones_name_too() {
+        let map = "1 beginbfchar <0041> <0041> endbfchar";
+        let file = composite("<0041>", "Identity-H", "Own-Identity-H", "", map);
+        let file = String::from_utf8(file).unwrap().replace(
+            "/CIDFontType2 /BaseFont /Own-Identity-H",
+            "/CIDFontType2 /BaseFont /Own           ",
+        );
+        let flavour = options("2b").flavour;
+        let missing = crate::repair::missing_fonts(file.as_bytes(), flavour);
+        assert_eq!(missing.iter().collect::<Vec<_>>(), ["Own", "Own-Identity-H"]);
+        assert!(crate::repair::missing_fonts(b"none", flavour).is_empty());
+        let mut options = given("Own", TTF);
+        options.fonts[0].texts.insert("A".to_owned(), 1);
+        made_with(file.as_bytes(), &options).did(&["the font Own-Identity-H, which is not in the file, is embedded"]);
+    }
+
+    #[test]
     fn a_common_font_is_known_by_its_names() {
         use StandardFont as F;
         for (name, font) in [
@@ -767,7 +853,7 @@ mod tests {
         assert_eq!(
             refused(&file),
             "the font ABCDEF+Own-Font, for text with \u{201C}Hi\u{201D}, is not in the file; give it with --font FILE \
-             to have it embedded"
+             or --font-dir DIR to have it embedded"
         );
         for program in [TTF, CFF_OTF] {
             let text = if program == TTF { "(A\\000)" } else { "(AB)" };

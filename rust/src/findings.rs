@@ -42,10 +42,11 @@ pub enum Severity {
 }
 
 /// A PDF/X conformance level a check belongs to, or `Print` for proof-pdf's own print checks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub enum Level {
     /// PDF/X-4 (ISO 15930-7).
+    #[default]
     X4,
     /// PDF/X-4p (ISO 15930-7, Annex A).
     X4p,
@@ -224,6 +225,16 @@ pub enum Location {
     Page(u32),
     /// Another file of the file set, as it was found: the steps after it are in that file.
     File(String),
+}
+
+impl Location {
+    /// The number of the indirect object it is.
+    pub(crate) fn object(&self) -> Option<u32> {
+        match self {
+            Self::Object(num, _) => Some(*num),
+            _ => None,
+        }
+    }
 }
 
 /// Something a check found.
@@ -405,6 +416,12 @@ impl Report {
 mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
+
+    #[test]
+    fn an_object_has_a_number() {
+        assert_eq!(Location::Object(7, 0).object(), Some(7));
+        assert_eq!(Location::Page(7).object(), None);
+    }
 
     #[test]
     fn a_check_is_reachable_by_its_constant() {

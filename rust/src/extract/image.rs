@@ -7,6 +7,7 @@
 //! space. A soft mask is a file of its own, written the same way, never composited into the image, so nothing is
 //! re-encoded. Lab, `Separation` and `DeviceN` images are not written: no common file format holds them unconverted.
 
+use crate::common::raster::jbig2_gray;
 use std::borrow::Cow;
 
 use crate::document::{Dict, Document, Object, Value};
@@ -120,19 +121,6 @@ fn fax_tiff(doc: &Document, dict: &Dict, at: usize, data: &[u8]) -> Result<Vec<u
 
 /// JBIG2 data (with its `/JBIG2Globals`) as gray samples, black 0, then `/Decode`.
 fn jbig2(doc: &Document, dict: &Dict, data: &[u8]) -> Result<Raster, Failure> {
-    use hayro_jbig2::{DecodeSettings, Decoder, Globals, Page};
-    struct Gray(Vec<u8>);
-    impl Decoder for Gray {
-        fn push_pixel(&mut self, black: bool) {
-            self.0.push(if black { 0 } else { 255 });
-        }
-        fn push_pixel_chunk(&mut self, black: bool, chunk_count: u32) {
-            let n = 8 * chunk_count as usize;
-            self.0.extend(std::iter::repeat_n(if black { 0 } else { 255 }, n));
-        }
-        fn next_line(&mut self) {}
-    }
-    let settings = DecodeSettings::default();
     let globals = dict
         .get(b"DecodeParms")
         .and_then(|p| doc.resolve(p))
@@ -148,31 +136,13 @@ fn jbig2(doc: &Document, dict: &Dict, data: &[u8]) -> Result<Raster, Failure> {
             Value::Reference(num, _) => doc.stream_data(num),
             _ => None,
         });
-    let globals = globals.map(|g| Globals::new(&g, &settings)).transpose().ok().flatten();
-    let mut gray = Gray(Vec::new());
-    let page = Page::new_embedded(data, globals.as_ref(), &settings)
-        .ok()
-        .filter(|page| page.decode(&mut gray).is_ok())
-        .ok_or("its JBIG2 data cannot be decoded")?;
-    // The image is /Width by /Height, whatever size the JBIG2 page gives: its rows are cut or padded white to fit.
     let size = |key: &[u8]| {
         integer(doc, dict, key)
             .and_then(|v| u32::try_from(v).ok())
             .filter(|v| *v > 0)
     };
-    let width = size(b"Width").unwrap_or(page.width());
-    let height = size(b"Height").unwrap_or(page.height());
-    let stride = page.width() as usize;
-    let mut samples: Vec<u8> = (0..height as usize)
-        .flat_map(|y| (0..width as usize).map(move |x| (y, x)))
-        .map(|(y, x)| {
-            if x < stride {
-                gray.0.get(y * stride + x).copied().unwrap_or(255)
-            } else {
-                255
-            }
-        })
-        .collect();
+    let (width, height, mut samples) = jbig2_gray(data, globals.as_deref(), size(b"Width"), size(b"Height"))
+        .ok_or("its JBIG2 data cannot be decoded")?;
     decode_array(doc, dict, Kind::Gray, false, &mut samples);
     Ok(Raster {
         kind: Kind::Gray,

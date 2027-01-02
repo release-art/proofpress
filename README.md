@@ -50,7 +50,7 @@ Open-source pieces of a print-on-demand pipeline, extracted from production use.
 - **K-only text** (opt-in, `--k-only-text`): text painted with any ink but K (a four-colour build, RGB, a spot or a pattern) is an error.
 - **Proofing** (the text and lines a page paints, measured in page points; see below).
 
-`repair` makes a valid PDF/A of a PDF, and PDF/X-4 if asked ([below](#repair-to-pdfa-and-pdfx-4)). `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
+`repair` makes a valid PDF/A of a PDF, and PDF/X-4, X-3 or X-1a if asked ([below](#repair-to-pdfa-and-pdfx)). `inspect` reports what is in a PDF without judging it, and `texlog` lints a LaTeX build log. `preview` rasterises each page and draws the trim, bleed and safe guides from the PDF's own boxes, so a geometry finding can be seen.
 
 ```zsh
 pip install proof-pdf          # Python 3.11+; gs (--tac) on PATH when asked for. Wheels for macOS arm64, Linux
@@ -63,6 +63,7 @@ proof-pdf verify card.pdf --json          # machine-readable findings, for CI
 proof-pdf verify report.pdf --no-pdfx --pdfa --flavour 2b   # PDF/A alone, as veraPDF judges it
 proof-pdf repair report.pdf -o report-a.pdf                 # a valid PDF/A-2b in a new file, or the reason there is none
 proof-pdf repair job.pdf -o job-x4.pdf --pdfx x4 --cmyk-profile ISOcoated_v2_eci.icc --output-condition FOGRA39   # for print
+proof-pdf repair job.pdf -o job-x1a.pdf --pdfx x1a-2001 --to-cmyk --max-ink 240 --cmyk-profile ISOcoated_v2_eci.icc --output-condition FOGRA39
 proof-pdf preview card.pdf --dpi 150
 proof-pdf --version                       # version, plus the commit when built from an image
 ```
@@ -101,7 +102,7 @@ map, and `jobs`, `timeout` and the tool names. A file the CLI would reject raise
 `core.expand_targets` and `core.verify_files`, so the CLI and your code share one definition. `core.missing_tools(profile)` names the
 tools the profile needs (Ghostscript for total ink, veraPDF only when you name one) that are not on `PATH`, so a caller can fail early with one message.
 
-### Repair to PDF/A and PDF/X-4
+### Repair to PDF/A and PDF/X
 
 `proof-pdf repair FILE -o OUTPUT` writes a valid PDF/A-2b (`--flavour 3b` for PDF/A-3b) and lists every change with the clause of
 ISO 19005-2 that asks for it, or writes nothing and says why. `FILE` is never written over, and nothing leaves that does not pass
@@ -112,7 +113,7 @@ ISO 19005-2 that asks for it, or writes nothing and says why. `FILE` is never wr
 | Structure and metadata | Written anew as PDF 1.7, labelled PDF/A; the title, author and dates are carried over into XMP |
 | Colour | An sRGB or CMYK output intent, or a default colour space; wrong ICC profiles are left out |
 | Fonts in the file | Missing glyphs and wrong widths are put right in the font program, so no text moves |
-| Fonts not in the file | Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats get a stand-in of the same widths. **Any other is refused by name**, unless you give it with `--font FILE` |
+| Fonts not in the file | Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats get a stand-in of the same widths. **Any other is refused by name**, unless you give it with `--font FILE`, or a folder that has it with `--font-dir DIR` |
 | Scripts, forbidden actions, XFA, hidden annotations, signatures | Removed. A changed file cannot keep a valid signature |
 | Damaged files | The objects are found by reading the whole file. What cannot be read is refused, not dropped |
 | Encrypted files | Opened if they need no password |
@@ -139,9 +140,28 @@ printer has to know is taken from the file or from you, never guessed:
 - **Annotations and form fields that print become part of the page.** Links, what is set not to print, and all actions are removed;
   bookmarks stay.
 - **Layers are fixed as they would print.** One that shows on screen only is off.
-- Bleed is never invented. PDF/X-4 does not ask for it, so check it with `verify --bleed-mm 3`.
+- Bleed is not added unless you ask for it. PDF/X-4 does not need it, so check it with `verify --bleed-mm 3`.
 - The PDF/X-4 checks that judge the result are proof-pdf's own; veraPDF confirms the PDF/A half only. Given a printing condition where
   a file has none, it made 40,677 of our 44,608 test PDFs PDF/X-4 ([what that shows, and what not](docs/benchmarks.md#for-print-with---pdfx-x4)).
+
+**What printers ask for beyond that** changes how a job prints, so each has an option of its own. Without them `repair` leaves the
+colours and the look alone. All of them need `--pdfx`, and text and drawings stay vectors:
+
+| Option | What it does |
+|---|---|
+| `--to-cmyk` | Puts every colour in the CMYK of the printing condition: RGB, Lab and spot colours. Black and grey text and lines go to black ink alone, and CMYK that is there keeps its values. A page whose transparency blends in RGB, and would look clearly different in CMYK, has it taken out, as at the older levels |
+| `--to-gray` | Prints everything in black ink alone |
+| `--max-ink 240` | With `--to-cmyk`: brings colours over this total down, by more black and less of the others. Ghostscript (`--gs`) then measures the result, and the report says where there is still more, such as under overprint |
+| `--pdfx x1a-2001`, `x3-2002` | The older levels, which have no transparency. What it shows on is painted in the colours that come out, and only where that cannot be it becomes a picture, at `--flatten-dpi` (300). X-1a needs `--to-cmyk` or `--to-gray`; X-3 keeps RGB, but needs one of them to take transparency out |
+| `--add-bleed 3` | Adds the bleed a page lacks, by mirroring what is at its edge |
+| `--knock-out-white` | White that is set to overprint, and would vanish on the press, is printed as white |
+| `--min-stroke-pt 0.25` | Makes thinner lines this wide |
+| `--max-dpi 600` | Brings images placed above this resolution down to it |
+| `--remove-marks` | Cuts pages to their bleed, or to the finished size without one, and printer's marks with that |
+
+- The report lists the pages that look different, as always. Bleed and lines cannot be judged by numbers: look at those pages.
+- [`docs/self-publishing.toml`](docs/self-publishing.toml) has settings for IngramSpark and Amazon KDP: what to `verify`, and the
+  `repair` command that gets a file there.
 
 Of the 44,608 PDFs of our test base it made 40,967 valid and refused 3,017 with the reason, and veraPDF passes every
 file it wrote. The details, and the figures beside those of another converter, are in [docs/benchmarks.md](docs/benchmarks.md#repair).

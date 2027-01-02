@@ -197,6 +197,12 @@ impl Document {
         &self.xref.trailer
     }
 
+    /// Make object `num` the document information dictionary.
+    pub(crate) fn set_info(&mut self, num: u32) {
+        let reference = Value::Reference(num, 0);
+        self.xref.trailer.set(b"Info", reference.into());
+    }
+
     /// The limits it was read with.
     pub(crate) fn limits(&self) -> &Limits {
         &self.limits

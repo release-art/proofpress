@@ -13,7 +13,7 @@ pub(crate) mod contrast;
 mod fonts;
 mod gray;
 mod info;
-mod ink;
+pub(crate) mod ink;
 mod intent;
 pub mod inventory;
 mod jpx;

@@ -4,8 +4,11 @@
 //! by the same checks: a file that does not pass them is never handed over. Each change is written down with the clause
 //! that asks for it.
 
+use std::collections::BTreeSet;
+
 use crate::document::{Buffer, Document, Object, Value};
 use crate::filters::Decoded;
+use crate::findings::Level;
 use crate::pdfa::{self, Flavour};
 use crate::pipeline::Limits;
 use crate::syntax;
@@ -35,26 +38,63 @@ pub struct Options {
     pub cmyk_profile: Option<Vec<u8>>,
     /// Fonts to embed where the file names them and does not have them.
     pub fonts: Vec<Font>,
-    /// Make it PDF/X-4 too, for printing.
+    /// Make it PDF/X too, for printing.
     pub print: Option<Print>,
 }
 
-/// What a PDF/X-4 has to say and the file may not. Where the file says otherwise of its printing condition, it is
+/// What a PDF/X file has to say and this one may not. Where the file says otherwise of its printing condition, it is
 /// refused.
 #[derive(Clone, Debug, Default)]
 pub struct Print {
+    /// What to make it: PDF/X-4, PDF/X-1a:2001 or PDF/X-3:2002.
+    pub level: Level,
     /// The printing condition that [`Options::cmyk_profile`] is of, as the ICC's registry names it: `FOGRA39`.
     pub condition: Option<String>,
     /// The finished width and height, in millimetres, of pages that do not state theirs.
     pub trim: Option<(f64, f64)>,
+    /// The colours everything is to be printed in; `None` to leave them as they are.
+    pub colours: Option<Colours>,
+    /// With `colours`, the most ink there may be at a place, in percent, a full layer of one ink being 100.
+    pub max_ink: Option<f64>,
+    /// The bleed every page is to have, in millimetres: where it has less, its edges are mirrored outwards.
+    pub bleed: Option<f64>,
+    /// The resolution, in dots per inch, of the pictures that a level without transparency has in the places where it
+    /// shows and cannot be had otherwise; 0 for 300.
+    pub flatten_dpi: f64,
+    /// Whether white that is set to overprint, and would not show, is to cover what is under it.
+    pub knock_out_white: bool,
+    /// The least width of a line, in points: thinner ones are made that wide.
+    pub min_stroke: Option<f64>,
+    /// The most dots per inch of an image: finer ones are made that, where it saves anything.
+    pub max_dpi: Option<f64>,
+    /// Whether pages are to be cut to their bleed, without the marks around it.
+    pub remove_marks: bool,
     /// What to call a document that has no title.
     pub title: Option<String>,
+}
+
+impl Print {
+    /// Whether it asks for something of a file that is valid already.
+    fn changes_more(&self) -> bool {
+        let sizes = [self.bleed, self.min_stroke, self.max_dpi];
+        self.colours.is_some() || self.knock_out_white || self.remove_marks || sizes.iter().any(Option::is_some)
+    }
+}
+
+/// What a file is to be printed in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Colours {
+    /// Cyan, magenta, yellow and black, by the profile of the printing condition; what is grey in black alone.
+    Cmyk,
+    /// Black alone.
+    Grey,
 }
 
 /// Something that was changed.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Change {
-    /// The clause of ISO 19005-2 that asks for it, or with `X-4` before it that of ISO 15930-7.
+    /// The clause of ISO 19005-2 that asks for it, or that of ISO 15930-7, -1 or -3 with `X-4`, `X-1a` or `X-3` before it;
+    /// `asked` for what an option asked for.
     pub clause: String,
     /// What was done, in words.
     pub what: String,
@@ -105,7 +145,7 @@ pub fn look(before: &[u8], after: &[u8]) -> Option<Look> {
     Some(look)
 }
 
-/// A file that is valid PDF/A, and PDF/X-4 where that was asked for.
+/// A file that is valid PDF/A, and PDF/X where that was asked for.
 #[derive(Debug)]
 pub struct Repaired {
     /// The file: the one that was given, byte for byte, when that was valid already.
@@ -130,7 +170,24 @@ pub fn is_cmyk_profile(profile: &[u8]) -> bool {
     read.is_allowed(true) && read.space.as_deref() == Some("CMYK")
 }
 
-/// Make `bytes` valid PDF/A, and PDF/X-4 where `options` ask for it.
+/// The names of the fonts that `bytes` sets text in and does not have, to look for before [`repair`]; none for a file that
+/// cannot be read.
+#[must_use]
+pub fn missing_fonts(bytes: &[u8], flavour: Flavour) -> BTreeSet<String> {
+    let limits = Limits {
+        lenient: true,
+        ..Limits::default()
+    };
+    let read = opened(bytes, &limits).ok();
+    read.map_or_default(|(doc, _)| {
+        let mut draft = Draft::new(doc);
+        structure::streams(&mut draft);
+        structure::page_tree(&mut draft);
+        fonts::lacking(&mut draft, flavour)
+    })
+}
+
+/// Make `bytes` valid PDF/A, and PDF/X where `options` ask for it.
 ///
 /// # Errors
 /// When the file cannot be read, or cannot be made valid.
@@ -145,12 +202,18 @@ pub fn repair(bytes: &[u8], options: &Options, limits: &Limits) -> Result<Repair
     let left = |file: &[u8]| -> Vec<String> {
         let left = pdfa::verify(file, flavour, &limits);
         let mut left: Vec<String> = left.into_iter().map(|f| explained(f.message)).collect();
-        if print.is_some() && left.is_empty() {
-            left = pdfx::left(file, strict);
+        if let Some(print) = print.filter(|_| left.is_empty()) {
+            left = pdfx::left(file, print.level, strict);
         }
         left
     };
-    if left(bytes).is_empty() {
+    let asked = print.is_some_and(Print::changes_more);
+    let valid = left(bytes).is_empty();
+    let same = || Repaired {
+        file: bytes.to_vec(),
+        changes: Vec::new(),
+    };
+    if valid && !asked {
         // What is said of the printing condition may still be something else than the file says.
         let doc = print.zip(Document::open(bytes, &limits).ok());
         let refused = doc.map_or_default(|(print, doc)| {
@@ -161,10 +224,7 @@ pub fn repair(bytes: &[u8], options: &Options, limits: &Limits) -> Result<Repair
         if !refused.is_empty() {
             return Err(Failure::Refused(refused));
         }
-        return Ok(Repaired {
-            file: bytes.to_vec(),
-            changes: Vec::new(),
-        });
+        return Ok(same());
     }
     let (doc, recovered) = opened(bytes, &limits)?;
     let lost = unreadable(&doc);
@@ -186,18 +246,7 @@ pub fn repair(bytes: &[u8], options: &Options, limits: &Limits) -> Result<Repair
     }
     let mut survey = pdfa::survey(&draft.doc, flavour);
     if let Some(recovered) = recovered {
-        if recovered.encrypted {
-            draft.note(
-                "6.1.3",
-                "the encryption is removed, which needed no password, and with it what it did not allow",
-            );
-        }
-        if recovered.searched {
-            draft.note(
-                "6.1.4",
-                "the objects are found by reading the whole file, as its cross-reference table is damaged",
-            );
-        }
+        recovered.said(&mut draft);
     }
     structure::mend(&mut draft, &survey);
     if print.is_some() {
@@ -213,15 +262,26 @@ pub fn repair(bytes: &[u8], options: &Options, limits: &Limits) -> Result<Repair
         pdfx::one_colour(&mut draft);
     }
     content::mend(&mut draft, &survey);
-    colour::mend(&mut draft, &survey, cmyk, print.is_some());
+    let mut rgb = BTreeSet::new();
+    let plated = print.filter(|print| print.colours.is_some()).map(|print| {
+        rgb = pdfx::plates(&mut draft, print);
+        pdfa::survey(&draft.doc, flavour)
+    });
+    colour::mend(&mut draft, plated.as_ref().unwrap_or(&survey), cmyk, print.is_some());
     fonts::mend(&mut draft, flavour, &survey.rules, &options.fonts, print.is_some());
     if print.is_some() {
         pdfx::one_cmap(&mut draft);
     }
-    metadata::mend(&mut draft, flavour, print);
+    if let Some(print) = print {
+        pdfx::last(&mut draft, print, &rgb);
+    }
     if !draft.refused.is_empty() {
         return Err(Failure::Refused(draft.refused));
     }
+    if valid && draft.changes().is_empty() {
+        return Ok(same());
+    }
+    metadata::mend(&mut draft, flavour, print);
     let file = write(&draft.doc).map_err(Failure::Refused)?;
     let left = left(&file);
     if !left.is_empty() {
@@ -229,10 +289,11 @@ pub fn repair(bytes: &[u8], options: &Options, limits: &Limits) -> Result<Repair
     }
     // What rewriting the file mended by itself.
     draft.note("6.1", "the file is written anew, without what nothing refers to");
-    Ok(Repaired {
-        file,
-        changes: draft.changes(),
-    })
+    let mut changes = draft.changes();
+    if let Some(print) = print {
+        pdfx::cited(print.level, &mut changes);
+    }
+    Ok(Repaired { file, changes })
 }
 
 /// The document, and how it was recovered if it does not open as it is.
@@ -331,7 +392,7 @@ fn unreadable(doc: &Document) -> Vec<u32> {
 
 /// The document as a new file, or what of it cannot be read.
 fn write(doc: &Document) -> Result<Vec<u8>, Vec<String>> {
-    let (writer, root, info) = copied(doc);
+    let (writer, ..) = copied(doc);
     // A check finds nothing wrong in what it cannot read, nor does it show, so nobody would know what was lost.
     let is_lost = |num: &u32| {
         let holds = doc
@@ -347,9 +408,12 @@ fn write(doc: &Document) -> Result<Vec<u8>, Vec<String>> {
         .filter(is_lost)
         .map(|num| format!("the data of stream {num} cannot be read"))
         .collect();
-    if !lost.is_empty() {
-        return Err(lost);
-    }
+    if lost.is_empty() { Ok(written(doc)) } else { Err(lost) }
+}
+
+/// The document as a new file, whatever of it can be read.
+fn written(doc: &Document) -> Vec<u8> {
+    let (writer, root, info) = copied(doc);
     let first = doc.trailer().get(b"ID").and_then(|id| doc.resolve(id));
     let first = first.and_then(Object::array).and_then(<[Object]>::first);
     let first = first.and_then(|id| doc.resolve(id));
@@ -357,7 +421,7 @@ fn write(doc: &Document) -> Result<Vec<u8>, Vec<String>> {
         Some(Value::String(bytes, _)) if !bytes.is_empty() => Some(bytes.clone()),
         _ => None,
     };
-    Ok(writer.finish_as(root, b"1.7", |body| {
+    writer.finish_as(root, b"1.7", |body| {
         let own = md5::compute(body).0.to_vec();
         let mut out = info.map_or_default(|num| format!(" /Info {num} 0 R").into_bytes());
         out.extend(b" /ID [");
@@ -365,7 +429,7 @@ fn write(doc: &Document) -> Result<Vec<u8>, Vec<String>> {
         out.extend(string(&own));
         out.push(b']');
         out
-    }))
+    })
 }
 
 /// Files to repair, made for a test, and what became of them.
@@ -420,11 +484,103 @@ pub(crate) mod testing {
         Options {
             print: Some(Print {
                 condition: Some("FOGRA39".to_owned()),
-                trim: None,
                 title: Some("Job".to_owned()),
+                ..Print::default()
             }),
             ..given()
         }
+    }
+
+    /// A font that says that it may not be embedded.
+    pub(crate) fn barred(program: &[u8]) -> Vec<u8> {
+        let mut os2 = crate::common::sfnt::table(program, *b"OS/2").unwrap().to_vec();
+        os2[8..10].copy_from_slice(&[0, 2]);
+        crate::common::sfnt::with_tables(program, vec![(*b"OS/2", Some(os2))]).unwrap()
+    }
+
+    /// The profile of a press that is easy to reckon with: each ink takes its light away, black nearly all of it.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_precision_loss,
+        clippy::cast_sign_loss,
+        reason = "numbers of a small table"
+    )]
+    pub(crate) fn press() -> Vec<u8> {
+        use lcms2::{Intent, PixelFormat, Profile, Transform};
+        const SIDE: [usize; 2] = [9, 17];
+        let white = lcms2::CIExyY {
+            x: 0.3457,
+            y: 0.3585,
+            Y: 1.0,
+        };
+        let (rgb, lab) = (
+            Profile::new_srgb(),
+            Profile::new_lab4_context(lcms2::GlobalContext::new(), &white).unwrap(),
+        );
+        let steps = |side: usize, inputs: u32| {
+            (0..side.pow(inputs)).map(move |at| {
+                let part = |power| ((at / side.pow(power)) % side) as f64 / (side - 1) as f64;
+                (0..inputs).rev().map(part).collect::<Vec<f64>>()
+            })
+        };
+        let coded = |share: f64| (share.clamp(0.0, 1.0) * 65535.0).round() as u16;
+        let seen = steps(SIDE[0], 4).map(|inks| [0, 1, 2].map(|at| (1.0 - 0.95 * inks[at]) * (1.0 - 0.9 * inks[3])));
+        let seen: Vec<[f64; 3]> = seen.collect();
+        let mut labs = vec![[0.0; 3]; seen.len()];
+        let to = (PixelFormat::RGB_DBL, PixelFormat::Lab_DBL);
+        let to = Transform::<[f64; 3], [f64; 3]>::new(&rgb, to.0, &lab, to.1, Intent::RelativeColorimetric).unwrap();
+        to.transform_pixels(&seen, &mut labs);
+        let looks = labs
+            .iter()
+            .flat_map(|[l, a, b]| [l / 100.0, (a + 128.0) / 255.0, (b + 128.0) / 255.0]);
+        let looks: Vec<u16> = looks.map(coded).collect();
+        let labs = steps(SIDE[1], 3).map(|part| {
+            let [l, a, b] = [0, 1, 2].map(|at| part[at] * 65535.0);
+            [l / 652.8, a / 256.0 - 128.0, b / 256.0 - 128.0]
+        });
+        let labs: Vec<[f64; 3]> = labs.collect();
+        let mut seen = vec![[0.0; 3]; labs.len()];
+        let from = (PixelFormat::Lab_DBL, PixelFormat::RGB_DBL);
+        let from =
+            Transform::<[f64; 3], [f64; 3]>::new(&lab, from.0, &rgb, from.1, Intent::RelativeColorimetric).unwrap();
+        from.transform_pixels(&labs, &mut seen);
+        let inks = seen.iter().flat_map(|light| {
+            let light = light.map(|part| part.clamp(0.0, 1.0));
+            let black = (1.0 - light.iter().copied().fold(0.0, f64::max)).powi(2);
+            let ink = |at: usize| (1.0 - light[at] / (1.0 - 0.9 * black)) / 0.95;
+            [ink(0), ink(1), ink(2), black]
+        });
+        let inks: Vec<u16> = inks.map(coded).collect();
+        let table = |side: usize, given: u8, made: u8, table: &[u16]| {
+            let mut out = [b"mft2\0\0\0\0".as_slice(), &[given, made, side as u8, 0]].concat();
+            for at in 0..9 {
+                out.extend(if at % 4 == 0 { [0, 1, 0, 0] } else { [0; 4] });
+            }
+            out.extend([0, 2, 0, 2]);
+            out.extend([0, 0, 255, 255].repeat(given.into()));
+            out.extend(table.iter().flat_map(|part| part.to_be_bytes()));
+            out.extend([0, 0, 255, 255].repeat(made.into()));
+            out
+        };
+        let (there, back) = (table(SIDE[0], 4, 3, &looks), table(SIDE[1], 3, 4, &inks));
+        let whole = |n: usize| (n as u32).to_be_bytes();
+        let mut out = vec![0; 128];
+        out[..4].copy_from_slice(&whole(128 + 4 + 72 + there.len() + back.len()));
+        out[8..24].copy_from_slice(b"\x02\x10\0\0prtrCMYKLab ");
+        out[36..40].copy_from_slice(b"acsp");
+        out[68..80].copy_from_slice(&[0, 0, 0xf6, 0xd6, 0, 1, 0, 0, 0, 0, 0xd3, 0x2d]);
+        let tags = [b"A2B0", b"A2B1", b"A2B2", b"B2A0", b"B2A1", b"B2A2"];
+        let start = 128 + 4 + 12 * tags.len();
+        out.extend(whole(tags.len()));
+        for tag in tags {
+            let (at, long) = if tag[0] == b'A' {
+                (start, there.len())
+            } else {
+                (start + there.len(), back.len())
+            };
+            out.extend([tag.as_slice(), &whole(at), &whole(long)].concat());
+        }
+        [out, there, back].concat()
     }
 
     /// The repaired file as text, and what was changed, a line each: `6.1 what was done x1`.

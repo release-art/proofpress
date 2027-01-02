@@ -1,11 +1,11 @@
 //! What PDF/X-4 (ISO 15930-7) asks on top of PDF/A: a printing condition, colours that mean it, a finished size, and
-//! nothing that is only for a screen. What a printer has to know and the file does not say is asked for, never guessed.
+//! nothing that is only for a screen; and what PDF/X-1a and PDF/X-3 (ISO 15930-1 and -3) ask on top of that. What a printer has to know and the file does not say is asked for, never guessed.
 
 use std::collections::BTreeSet;
 
-use super::Print;
 use super::colour::{self, intents, list_intents, profile_of};
 use super::draft::{Draft, Spot, name, reference};
+use super::{Change, Colours, Print};
 use crate::checks::{Settings, registered, verify_with};
 use crate::common::rect::{Rect, rect};
 use crate::common::sfnt::{cmap_subtables, with_one_cmap};
@@ -16,29 +16,68 @@ use crate::graphics::{Event, Role, walk};
 use crate::pdfa::doc::Profile;
 use crate::pipeline::Limits;
 
+pub(crate) use bleed::add as add_bleed;
 pub(crate) use paint::{painted, screen};
 
+mod bleed;
+mod finish;
+#[cfg(feature = "preview")]
+mod flat;
 mod paint;
+mod plates;
+mod press;
+mod samples;
+mod space;
 
 const COLOR_ORG: &[u8] = b"http://www.color.org";
 
-/// What of `bytes` PDF/X-4 does not allow, or could not be judged.
-pub(crate) fn left(bytes: &[u8], limits: &Limits) -> Vec<String> {
-    let report = verify_with("", bytes, &Settings::from(Level::X4), limits);
+/// What of `bytes` this `level` of PDF/X does not allow, or could not be judged.
+pub(crate) fn left(bytes: &[u8], level: Level, limits: &Limits) -> Vec<String> {
+    let report = verify_with("", bytes, &Settings::from(level), limits);
+    let title = level.title().unwrap_or_default();
     // The print checks, which are no part of PDF/X, are at the level `Print` too.
-    let of_x4 = |check: &crate::findings::Check| !check.applies.contains(&Level::Print);
+    let of_x = |check: &crate::findings::Check| !check.applies.contains(&Level::Print);
     let found = report.findings.iter();
-    let found = found.filter(|f| f.severity == Severity::Error && of_x4(f.check));
+    let found = found.filter(|f| f.severity == Severity::Error && of_x(f.check));
     let mut out: Vec<String> = found
-        .map(|f| format!("PDF/X-4 {}: {}", f.check.id, f.message))
+        .map(|f| format!("{title} {}: {}", f.check.id, f.message))
         .collect();
     out.extend(report.checks.iter().filter_map(|check| match &check.outcome {
-        Outcome::NotEvaluated(why) if of_x4(check.id) => Some(format!("PDF/X-4 {}: {why}", check.id.id)),
+        Outcome::NotEvaluated(why) if of_x(check.id) => Some(format!("{title} {}: {why}", check.id.id)),
         _ => None,
     }));
     let mut met = BTreeSet::new();
     out.retain(|why| met.insert(why.clone()));
     out
+}
+
+/// Cite the clauses of the standard of `level` in the place of those of PDF/X-4.
+pub(crate) fn cited(level: Level, changes: &mut [Change]) {
+    let (name, is_first) = match level {
+        Level::X1a2001 => ("X-1a", true),
+        Level::X32002 => ("X-3", false),
+        _ => return,
+    };
+    for change in changes {
+        let Some(clause) = change.clause.strip_prefix("X-4 ") else {
+            continue;
+        };
+        let own = match clause {
+            "6.4.2" => ["6.3.2", "6.2.2"],
+            "6.4.3" => ["6.3.1", "6.2.3"],
+            "6.5.4" => ["6.4", "6.3"],
+            "6.10.2" | "6.10.6" => ["6.13", "6.6"],
+            "6.12" => ["6.14", "6.7"],
+            "6.13" => ["6.15", "6.8"],
+            "6.17" => ["6.19", "6.12"],
+            "6.18" => ["6.20", "6.13"],
+            "6.27" => ["6.8", "6.4"],
+            // What came after these parts were written: the PDF they are built on.
+            _ => ["6.2", "6.1"],
+        };
+        let [first, second] = own;
+        change.clause = format!("{name} {}", if is_first { first } else { second });
+    }
 }
 
 // ---- The printing condition ----
@@ -234,6 +273,128 @@ pub(crate) fn condition(draft: &mut Draft, cmyk: Option<&[u8]>, print: &Print) {
 
 // ---- Colour ----
 
+/// The press everything is to be put on the plates of, where that is asked for.
+fn asked(draft: &Draft, print: &Print, colours: Colours) -> Option<press::Press> {
+    let listed = intents(draft);
+    let intent = listed.iter().find(|i| is_of_pdfx(draft, i));
+    let profile = intent.and_then(|i| press(draft, i));
+    let limit = print.max_ink.map(|percent| percent / 100.0);
+    profile.and_then(|(_, profile)| press::Press::new(&profile, colours == Colours::Grey, limit))
+}
+
+/// Put every colour on the plates of the printing condition's press, where that is asked for; the pages that blended in RGB
+/// before.
+pub(crate) fn plates(draft: &mut Draft, print: &Print) -> BTreeSet<u32> {
+    if let Some(press) = print.colours.and_then(|colours| asked(draft, print, colours)) {
+        return plates::convert(draft, &press);
+    }
+    draft.refuse("the profile of the printing condition is not one that colours can be put in CMYK by");
+    BTreeSet::new()
+}
+
+/// What is done to pages whose colours and fonts are as they are to be: what printers ask for beyond PDF/X, where an option
+/// does, and what the older levels need.
+pub(crate) fn last(draft: &mut Draft, print: &Print, rgb: &BTreeSet<u32>) {
+    if !draft.refused.is_empty() {
+        return;
+    }
+    finish::mend(draft, print);
+    if print.level != Level::X4 {
+        flatten(draft, print, rgb);
+        older(draft, print);
+    } else if !rgb.is_empty() {
+        flatten(draft, print, rgb);
+    }
+    if let Some(most) = print.max_dpi {
+        finish::coarser(draft, most);
+    }
+    if !draft.refused.is_empty() {
+        return;
+    }
+    if print.remove_marks {
+        finish::cut(draft, false);
+    }
+    // After all else that is painted, since it copies that.
+    if let Some(bleed) = print.bleed {
+        add_bleed(draft, bleed);
+    }
+    if print.remove_marks && draft.refused.is_empty() {
+        finish::cut(draft, true);
+    }
+}
+
+/// Take out the transparency that the level has not, and at PDF/X-4 what would look otherwise in CMYK.
+fn flatten(draft: &mut Draft, print: &Print, rgb: &BTreeSet<u32>) {
+    let dpi = if print.flatten_dpi > 0.0 {
+        print.flatten_dpi
+    } else {
+        300.0
+    };
+    let press = print.colours.and_then(|colours| asked(draft, print, colours));
+    #[cfg(feature = "preview")]
+    flat::flatten(draft, press.as_ref(), dpi, rgb, print.level == Level::X4);
+    #[cfg(not(feature = "preview"))]
+    {
+        let _ = (press, dpi, rgb);
+        if print.level != Level::X4 {
+            draft.refuse("this build has no renderer, which transparency is taken out with");
+        }
+    }
+}
+
+/// What came after PDF 1.3 to store images, which PDF/X-1a and PDF/X-3 have not.
+fn older(draft: &mut Draft, print: &Print) {
+    images(draft);
+    if print.level == Level::X1a2001 && print.colours.is_some() {
+        // No colour is left that these would say something of.
+        for spaces in spaces(draft) {
+            for key in [b"DefaultGray".as_slice(), b"DefaultRGB", b"DefaultCMYK"] {
+                draft.remove(&spaces, key);
+            }
+        }
+    }
+    for state in draft.resources(b"ExtGState") {
+        if draft.remove(&state, b"TR2") {
+            draft.note("X-4 6.13", "a graphics state no longer changes how dark ink is printed");
+        }
+    }
+}
+
+/// The dictionaries of colour spaces in all resources.
+fn spaces(draft: &Draft) -> BTreeSet<Spot> {
+    let holders = draft.dicts();
+    let listed = holders
+        .iter()
+        .filter_map(|holder| draft.get(&draft.get(holder, b"Resources")?, b"ColorSpace"));
+    listed.collect()
+}
+
+/// Store images in ways PDF 1.3 has: no JPEG 2000, no JBIG2, no more than 8 bits a sample.
+fn images(draft: &mut Draft) {
+    for image in draft.dicts() {
+        if !draft.is_stream(&image) || draft.name(&image, b"Subtype") != Some(b"Image") {
+            continue;
+        }
+        let format = samples::format(draft, &image);
+        let bits = draft.integer(&image, b"BitsPerComponent");
+        let is_newer = matches!(format.as_slice(), b"JPXDecode" | b"JBIG2Decode");
+        if !is_newer && bits.is_none_or(|bits| bits <= 8) {
+            continue;
+        }
+        let made = samples::plain(draft, &image);
+        draft.note(
+            "X-4 6.27",
+            "an image is stored in a way PDF 1.3 has, with 8 bits a sample at most",
+        );
+        if let Err(why) = made {
+            draft.refuse(format!(
+                "an image (object {}) cannot be stored as PDF 1.3 has it: {why}",
+                image.num
+            ));
+        }
+    }
+}
+
 /// Make `DeviceCMYK` of CMYK in the printing condition's own profile, which PDF/X-4 has only that way, and of CMYK whose
 /// profile nobody can read.
 pub(crate) fn device_cmyk(draft: &mut Draft) {
@@ -261,12 +422,7 @@ pub(crate) fn device_cmyk(draft: &mut Draft) {
     if (others || !ours.is_empty()) && overprints(&draft.doc, true) {
         colour::overprint_zero(draft, true);
     }
-    for spaces in draft
-        .dicts()
-        .iter()
-        .filter_map(|h| draft.get(&draft.get(h, b"Resources")?, b"ColorSpace"))
-        .collect::<BTreeSet<_>>()
-    {
+    for spaces in spaces(draft) {
         if draft.get(&spaces, b"DefaultCMYK").is_some_and(|s| ours.contains(&s)) {
             draft.remove(&spaces, b"DefaultCMYK");
         }
@@ -322,6 +478,8 @@ pub(crate) fn one_colour(draft: &mut Draft) {
 // ---- Page boxes ----
 
 const BOXES: &str = "X-4 6.12";
+/// In the place of a clause, for what an option asks for and no standard does.
+pub(crate) const ASKED: &str = "asked";
 
 /// Points in a millimetre.
 const POINTS: f64 = 72.0 / 25.4;
@@ -488,10 +646,15 @@ pub(crate) fn one_cmap(draft: &mut Draft) {
 
 #[cfg(test)]
 mod tests {
+    use super::{cited, spaces};
     use crate::common::jpx;
     use crate::common::sfnt::tests as sfnt;
+    use crate::document::Document;
+    use crate::findings::Level;
+    use crate::pipeline::Limits;
+    use crate::repair::draft::Draft;
     use crate::repair::testing::{file, given, made_with, options, print, refused_with, stream};
-    use crate::repair::{Options, Print};
+    use crate::repair::{Change, Colours, Options, Print};
 
     const FILL: &[u8] = b"0 0 0 1 k 0 0 9 9 re f";
 
@@ -726,7 +889,7 @@ mod tests {
 
     #[test]
     fn what_cannot_be_judged_is_not_valid() {
-        let left = super::left(b"no PDF", &crate::pipeline::Limits::default());
+        let left = super::left(b"no PDF", Level::X4, &Limits::default());
         assert!(left.iter().any(|why| why.contains("the file was refused")), "{left:?}");
     }
 
@@ -820,19 +983,174 @@ mod tests {
         for (flags, program, is_mended) in [(4, &two, true), (4, &one, false), (32, &two, false)] {
             let descriptor = format!("<< /Type /FontDescriptor /Flags {flags} /FontFile2 6 0 R >>");
             let font = b"<< /Type /Font /Subtype /TrueType /FontDescriptor 5 0 R >>";
-            let mut draft = crate::repair::draft::Draft::new(
-                crate::document::Document::open(
+            let mut draft = Draft::new(
+                Document::open(
                     &file(
                         "",
                         "/Resources << /Font << /F 4 0 R >> >>",
                         &[font, descriptor.as_bytes(), &stream("", program)],
                     ),
-                    &crate::pipeline::Limits::default(),
+                    &Limits::default(),
                 )
                 .unwrap(),
             );
             super::one_cmap(&mut draft);
             assert_eq!(draft.changes().len(), usize::from(is_mended), "{flags}");
         }
+    }
+
+    /// To be made this level of PDF/X.
+    fn older(level: Level) -> Options {
+        Options {
+            print: Some(Print {
+                level,
+                ..print().print.unwrap()
+            }),
+            cmyk_profile: Some(crate::repair::testing::press()),
+            ..print()
+        }
+    }
+
+    #[test]
+    fn older_levels_say_what_they_are_in_the_document_information() {
+        let given = file("", "/Contents 4 0 R", &[&stream("", FILL)]);
+        let made = made_with(&given, &older(Level::X1a2001));
+        let says = |key: &str, text: &str| format!("/{key} {}", written(text));
+        made.has(&[
+            &says("GTS_PDFXVersion", "PDF/X-1:2001"),
+            &says("GTS_PDFXConformance", "PDF/X-1a:2001"),
+        ])
+        .has(&[
+            &says("Title", "Job"),
+            "/Trapped /False",
+            "/CreationDate <443A32",
+            "/ModDate <443A32",
+        ])
+        .lacks(&["pdfxid"])
+        .did(&["X-1a 6.13 the document information says", "X-1a 6.3.2 ", "X-1a 6.14 "]);
+        assert!(!made.changes.contains("X-4"), "{}", made.changes);
+        // Made another one, it says that and nothing of before.
+        let made = made_with(&made.file, &older(Level::X32002));
+        made.has(&[&says("GTS_PDFXVersion", "PDF/X-3:2002")])
+            .lacks(&["GTS_PDFXConformance"])
+            .did(&["X-3 6.6 "]);
+        assert!(!made.changes.contains("X-4"), "{}", made.changes);
+        let trapped = "<?xpacket begin='' id=''?><rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'>\
+                       <rdf:Description rdf:about='' xmlns:pdf='http://ns.adobe.com/pdf/1.3/'>\
+                       <pdf:Trapped>True</pdf:Trapped></rdf:Description></rdf:RDF><?xpacket end='w'?>";
+        let trapped = stream("/Type /Metadata /Subtype /XML", trapped.as_bytes());
+        let given = file("/Metadata 4 0 R", "", &[&trapped]);
+        made_with(&given, &older(Level::X1a2001)).has(&["/Trapped /True"]);
+    }
+
+    #[test]
+    fn rgb_with_a_profile_is_for_the_one_level_that_has_it() {
+        let given = file("", "/Contents 4 0 R", &[&stream("", b"1 0 0 rg 0 0 9 9 re f")]);
+        made_with(&given, &older(Level::X32002)).has(&["/ICCBased"]);
+        let why = refused_with(&given, &older(Level::X1a2001));
+        assert!(why.contains("PDF/X-1a:2001 x1a."), "{why}");
+    }
+
+    #[test]
+    fn images_are_stored_as_pdf_1_3_has_them() {
+        let shown = |more: &str, data: &[u8], others: &[&[u8]]| {
+            let own = format!("/Type /XObject /Subtype /Image {more}");
+            let (paint, own) = (stream("", b"9 0 0 9 0 0 cm /I Do"), stream(&own, data));
+            let mut all: Vec<&[u8]> = vec![&paint, &own];
+            all.extend(others);
+            file("", "/Contents 4 0 R /Resources << /XObject << /I 5 0 R >> >>", &all)
+        };
+        let grey = "/ColorSpace /DeviceGray";
+        let deep = shown(
+            &format!("/Width 1 /Height 1 {grey} /BitsPerComponent 16"),
+            &[128, 7],
+            &[],
+        );
+        let made = made_with(&deep, &older(Level::X1a2001));
+        made.has(&["/BitsPerComponent 8"])
+            .holds(&[128])
+            .did(&["X-1a 6.8 an image is stored in a way PDF 1.3 has"]);
+        made_with(&deep, &print()).has(&["/BitsPerComponent 16"]);
+        let odd = shown(&format!("/Width 9 /Height 9 {grey} /BitsPerComponent 16"), &[1], &[]);
+        let why = refused_with(&odd, &older(Level::X1a2001));
+        assert!(why.contains("cannot be stored as PDF 1.3 has it"), "{why}");
+        let plain = shown(&format!("/Width 8 /Height 1 {grey} /BitsPerComponent 8"), &[9; 8], &[]);
+        made_with(&plain, &older(Level::X1a2001)).lacks(&["PDF 1.3"]);
+    }
+
+    #[test]
+    fn dark_ink_is_printed_as_it_is() {
+        let resources = "/Resources << /ExtGState << /G << /TR2 /Default >> >> >>";
+        let paint = stream("", b"/G gs 0 0 0 1 k 0 0 9 9 re f");
+        let given = file("", &format!("/Contents 4 0 R {resources}"), &[&paint]);
+        made_with(&given, &older(Level::X1a2001)).lacks(&["/TR2"]);
+    }
+
+    #[test]
+    fn clauses_are_those_of_the_level() {
+        let of = |level, clause: &str| {
+            let mut changes = [Change {
+                clause: clause.to_owned(),
+                what: String::new(),
+                count: 1,
+            }];
+            cited(level, &mut changes);
+            changes[0].clause.clone()
+        };
+        for (clause, first, second) in [
+            ("6.4.2", "6.3.2", "6.2.2"),
+            ("6.4.3", "6.3.1", "6.2.3"),
+            ("6.5.4", "6.4", "6.3"),
+            ("6.10.2", "6.13", "6.6"),
+            ("6.12", "6.14", "6.7"),
+            ("6.13", "6.15", "6.8"),
+            ("6.17", "6.19", "6.12"),
+            ("6.18", "6.20", "6.13"),
+            ("6.27", "6.8", "6.4"),
+            ("6.99", "6.2", "6.1"),
+        ] {
+            let clause = format!("X-4 {clause}");
+            assert_eq!(of(Level::X1a2001, &clause), format!("X-1a {first}"));
+            assert_eq!(of(Level::X32002, &clause), format!("X-3 {second}"));
+            assert_eq!(of(Level::X4, &clause), clause);
+        }
+        assert_eq!(of(Level::X32002, "6.2.2"), "6.2.2");
+    }
+
+    #[test]
+    fn a_press_of_black_alone_has_no_cmyk() {
+        let white = lcms2::CIExyY {
+            x: 0.3457,
+            y: 0.3585,
+            Y: 1.0,
+        };
+        let grey = lcms2::Profile::new_gray(&white, &lcms2::ToneCurve::new(1.0)).unwrap();
+        let mut profile = grey.icc().unwrap();
+        profile[12..16].copy_from_slice(b"prtr");
+        let given = older(Level::X4);
+        let options = Options {
+            print: Some(Print {
+                colours: Some(Colours::Cmyk),
+                ..given.print.unwrap()
+            }),
+            cmyk_profile: Some(profile),
+            ..given
+        };
+        let why = refused_with(&file("", "", &[]), &options);
+        assert!(why.contains("not one that colours can be put in CMYK by"), "{why}");
+    }
+
+    #[test]
+    fn nothing_says_more_of_colours_that_are_inks() {
+        let all = "/ColorSpace << /DefaultGray /DeviceGray /DefaultRGB /DeviceRGB /DefaultCMYK /DeviceCMYK /Own /DeviceGray >>";
+        let given = file("", &format!("/Resources << {all} >>"), &[]);
+        let mut draft = Draft::new(Document::open(&given, &Limits::default()).unwrap());
+        let print = Print {
+            colours: Some(Colours::Cmyk),
+            ..older(Level::X1a2001).print.unwrap()
+        };
+        super::older(&mut draft, &print);
+        let left = spaces(&draft).into_iter().flat_map(|own| draft.keys(&own));
+        assert_eq!(left.collect::<Vec<_>>(), [b"Own"]);
     }
 }

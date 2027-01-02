@@ -4,11 +4,13 @@ use std::collections::BTreeSet;
 
 use super::Print;
 use super::draft::{Draft, Spot, name, reference};
-use crate::common::xmp;
-use crate::document::Object;
+use crate::common::{date, text, xmp};
+use crate::document::{Dict, Form, Object, Value};
+use crate::findings::Level;
 use crate::pdfa::Flavour;
 use crate::pdfa::cos::Cos;
 use crate::pdfa::xmp::rewrite::{PDFX, Pdfx, Rewritten, rewrite};
+use crate::pdfa::xmp::{DC, PDF, XMP};
 
 const CLAUSE: &str = "6.6";
 
@@ -21,6 +23,7 @@ pub(crate) fn mend(draft: &mut Draft, flavour: Flavour, print: Option<&Print>) {
     let stream = main.as_ref().and_then(|m| cos(draft, m.num));
     let is_lost = main.is_none() && draft.dict(&catalog).is_some_and(|d| d.get(b"Metadata").is_some());
     let pdfx = print.map(|print| Pdfx {
+        level: print.level,
         title: print
             .title
             .as_deref()
@@ -60,8 +63,10 @@ pub(crate) fn mend(draft: &mut Draft, flavour: Flavour, print: Option<&Print>) {
         draft.set(&catalog, b"Metadata", reference(num));
     }
 
-    if print.is_some() {
-        one_information(draft, &catalog);
+    match print.map(|print| print.level) {
+        None => {}
+        Some(Level::X4) => one_information(draft, &catalog),
+        Some(level) => information(draft, &catalog, level),
     }
 
     let mut others: BTreeSet<(u32, Spot)> = BTreeSet::new();
@@ -162,6 +167,67 @@ fn one_information(draft: &mut Draft, catalog: &Spot) {
     }
 }
 
+/// Write in the document information what PDF/X-1a and PDF/X-3 have there, as the catalog's metadata says it.
+fn information(draft: &mut Draft, catalog: &Spot, level: Level) {
+    let packet = draft
+        .get(catalog, b"Metadata")
+        .and_then(|m| draft.doc.stream_data(m.num));
+    let packet = packet.and_then(|p| xmp::parse(&p).ok());
+    let said = |ns, key| {
+        packet
+            .as_ref()
+            .and_then(|own| own.get(ns, key))
+            .and_then(|own| own.text())
+    };
+    let date = |key| said(XMP, key).and_then(date::parse_xmp).map(|date| date.pdf());
+    let string = |text: &str| Value::String(text::encode(text), Form::Literal);
+    let trapped: &[u8] = if said(PDF, "Trapped") == Some("True") {
+        b"True"
+    } else {
+        b"False"
+    };
+    let version = if level == Level::X1a2001 {
+        "PDF/X-1:2001"
+    } else {
+        "PDF/X-3:2002"
+    };
+    let mut entries = vec![
+        (b"Trapped".as_slice(), name(trapped)),
+        (b"GTS_PDFXVersion", string(version)),
+    ];
+    if level == Level::X1a2001 {
+        entries.push((b"GTS_PDFXConformance", string("PDF/X-1a:2001")));
+    }
+    for (key, value) in [
+        (b"Title".as_slice(), said(DC, "title").map(str::to_owned)),
+        (b"Creator", said(XMP, "CreatorTool").map(str::to_owned)),
+        (b"Producer", said(PDF, "Producer").map(str::to_owned)),
+        (b"CreationDate", date("CreateDate")),
+        (b"ModDate", date("ModifyDate")),
+    ] {
+        entries.extend(value.map(|value| (key, string(&value))));
+    }
+    let there = draft
+        .doc
+        .trailer()
+        .get(b"Info")
+        .and_then(Object::reference)
+        .map(Spot::object);
+    let info = there.filter(|info| draft.dict(info).is_some()).unwrap_or_else(|| {
+        let num = draft.add(Value::Dict(Dict::default()));
+        draft.doc.set_info(num);
+        Spot::object(num)
+    });
+    draft.remove(&info, b"GTS_PDFXConformance");
+    for (key, value) in entries {
+        draft.set(&info, key, value);
+    }
+    draft.note(
+        "X-4 6.10.2",
+        "the document information says what this level of PDF/X has there",
+    );
+}
+
 fn cos(draft: &Draft, num: u32) -> Option<Cos<'_>> {
     draft.doc.object(num).map(|object| Cos {
         doc: &draft.doc,
@@ -216,7 +282,7 @@ mod tests {
     fn for_print_the_metadata_says_what_pdfx_asks_for() {
         let bare = printed("");
         bare.did(&[
-            "6.6 xmp:CreateDate, xmp:ModifyDate, xmpMM:DocumentID, xmpMM:VersionID, xmpMM:RenditionClass, which PDF/X-4 asks for, are added",
+            "6.6 xmp:CreateDate, xmp:ModifyDate, xmpMM:DocumentID, xmpMM:VersionID, xmpMM:RenditionClass, which PDF/X asks for, are added",
             "6.6 the document has no title and is called \"Job\"",
             "6.6 the file does not say that it is trapped, so it says that it is not",
             "6.6 the file is labelled PDF/X-4",

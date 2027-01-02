@@ -58,9 +58,10 @@ bin/test.sh                           # rebuild the Rust core, then pytest with 
 - `repair` is in `rust/src/repair/`. `rust/tests/repair.rs` holds what becomes of each PDF/A fixture, and of each PDF/X-4 fixture
   for print, to `repaired.json` in `tests/fixtures/pdfa/` and `tests/fixtures/pdfs/` (`REPAIR_RECORD=1 cargo test --all-features
   --test repair` in `rust/` writes them: read the diff). `bin/suites/repair.sh PATH` or `--set NAME` repairs any PDFs and has a
-  real veraPDF judge every result; with `--cmyk-profile` and `--output-condition` it makes PDF/X-4 too, and then `bin/suites/inks.sh`
-  compares the ink plates before and after with Ghostscript. The encrypted fixtures in `tests/fixtures/repair/` were made with
-  qpdf; the command is in `rust/src/repair/recover.rs`.
+  real veraPDF judge every result. With `--cmyk-profile` and `--output-condition` it makes PDF/X-4 too, or the level `--pdfx` gives,
+  and `--option=--to-cmyk` gives `repair` an option more. `bin/suites/inks.sh` compares the ink plates before and after with
+  Ghostscript. The encrypted fixtures in `tests/fixtures/repair/` were made with qpdf; the command is in
+  `rust/src/repair/recover.rs`.
 - PDF/X rules are checks in `rust/checks.toml` and code in `rust/src/checks/`; a clause is only filled in from the
   standard itself. Each negative fixture carries one defect. Where a clause is unclear, the reading goes in
   `docs/interpretations.md` under an id the code cites (`X4-Q3`); a changed expectation is either our bug, a file that

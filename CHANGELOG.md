@@ -5,7 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0] - 2027-01-02
+
+`repair` can now do what printers ask for beyond PDF/X-4. Each of these changes how a job prints, so each is an option of its own.
+Without them `repair` does what it did: over the 44,608 PDFs of our test base the outcome is the same for every file as in 0.7.0.
+veraPDF passes every file made with them in a run of 3,000 as PDF/A-2b; the levels of PDF/X only our own checks confirm
+([docs/benchmarks.md](docs/benchmarks.md#for-print-with---pdfx-x1a-2001-and---to-cmyk)).
+
+### Added
+
+- `repair --pdfx x1a-2001` and `--pdfx x3-2002`. Transparency is painted in the colours that come out, and becomes a picture
+  (`--flatten-dpi`, 300) only where that cannot be. A knockout group with transparency in it is refused.
+- `--to-cmyk` puts every colour in the CMYK of the printing condition, with black text in black ink alone. `--to-gray` prints
+  everything in black ink.
+- Transparency that blends in RGB does so before it becomes ink, so a half-transparent colour over black or an `Overlay` keeps its
+  tone. At PDF/X-4 transparency stays, but for the pages that would look clearly different in CMYK.
+- `--max-ink PERCENT` limits the total ink of colours and images, and has Ghostscript measure the result.
+- `--add-bleed MM` adds the bleed a page lacks by mirroring what is at its edge.
+- `--knock-out-white`, `--min-stroke-pt PT`, `--max-dpi DPI` and `--remove-marks`: white that would vanish by overprint, lines too thin
+  to print, images of more resolution than is of use, and printer's marks.
+- `--font-dir DIR` looks for the fonts a file lacks in a folder, by name.
+- `docs/self-publishing.toml`: settings for IngramSpark and Amazon KDP.
+
+### Changed
+
+- Profiles for sRGB and grey that `repair` adds are of ICC version 2, which every level of PDF/A and PDF/X has.
+- `verify` and `repair` read a colour profile once, not at every use of it, and look up glyph names faster. On a catalogue of 268
+  pages, made PDF/X-4, that is a third of the time and 2 GB of memory instead of 34.
+
+### Fixed
+
+- A damaged stream whose `/Columns` is beyond all bounds is read as far as it goes, and can no longer crash a check.
 
 ## [0.7.0] - 2026-12-29
 
@@ -384,6 +414,7 @@ First release.
   commit, and `proof-pdf --version` shows it.
 
 [Unreleased]: https://github.com/release-art/proofpress/compare/v0.7.0...HEAD
+[0.8.0]: https://github.com/release-art/proofpress/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/release-art/proofpress/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/release-art/proofpress/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/release-art/proofpress/compare/v0.4.0...v0.5.0

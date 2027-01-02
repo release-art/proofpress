@@ -11,7 +11,7 @@ use proof_pdf::checks::verify_with;
 use proof_pdf::findings::{INTERNAL, Level};
 use proof_pdf::pdfa::{Flavour, verify};
 use proof_pdf::pipeline::Limits;
-use proof_pdf::repair::{Options, Print, repair};
+use proof_pdf::repair::{Colours, Options, Print, repair};
 use proptest::prelude::*;
 
 /// Every built fixture in these folders, read once.
@@ -166,7 +166,7 @@ fn apply(bytes: &mut Vec<u8>, edit: &Edit) {
 const LEVELS: [Level; 6] = [Level::X4, Level::X4p, Level::X5g, Level::X5pg, Level::X5n, Level::Print];
 
 /// Repair the damaged file: what comes out is valid, and stays as it is when repaired again.
-fn repaired_or_refused(pick: prop::sample::Index, edits: &[Edit], for_print: bool) -> Result<(), TestCaseError> {
+fn repaired_or_refused(pick: prop::sample::Index, edits: &[Edit], print: Option<Print>) -> Result<(), TestCaseError> {
     thread_local!(static FIXTURES: Vec<(String, Vec<u8>)> = fixtures(&["pdfa", "repair", "pdfs"]));
     let (name, mut bytes) = FIXTURES.with(|f| pick.get(f).clone());
     for e in edits {
@@ -179,26 +179,26 @@ fn repaired_or_refused(pick: prop::sample::Index, edits: &[Edit], for_print: boo
     };
     let options = Options {
         flavour: Flavour::from_name("2b").unwrap(),
-        cmyk_profile: for_print.then(press),
+        cmyk_profile: print.is_some().then(press),
         fonts: Vec::new(),
-        print: for_print.then(|| Print {
-            condition: Some("FOGRA39".to_owned()),
-            ..Print::default()
-        }),
+        print,
     };
     if let Ok(made) = repair(&bytes, &options, &limits) {
         let left = verify(&made.file, options.flavour, &Limits::default());
         prop_assert!(left.is_empty(), "{name}: {left:?}");
-        if for_print {
+        if let Some(Print { level, .. }) = options.print {
             let own = Options {
                 cmyk_profile: None,
-                print: Some(Print::default()),
+                print: Some(Print {
+                    level,
+                    ..Print::default()
+                }),
                 ..options
             };
             let again = repair(&made.file, &own, &limits);
             prop_assert!(
                 again.is_ok_and(|again| again.changes.is_empty()),
-                "{name} is not PDF/X-4"
+                "{name} is not {level:?}"
             );
         }
     }
@@ -243,7 +243,7 @@ proptest! {
         pick in any::<prop::sample::Index>(),
         edits in prop::collection::vec(edit(), 1..6),
     ) {
-        repaired_or_refused(pick, &edits, false)?;
+        repaired_or_refused(pick, &edits, None)?;
     }
 
     #[test]
@@ -251,6 +251,31 @@ proptest! {
         pick in any::<prop::sample::Index>(),
         edits in prop::collection::vec(edit(), 1..6),
     ) {
-        repaired_or_refused(pick, &edits, true)?;
+        let condition = Some("FOGRA39".to_owned());
+        repaired_or_refused(pick, &edits, Some(Print { condition, ..Print::default() }))?;
+    }
+
+    #[test]
+    fn a_damaged_file_is_changed_for_print_or_refused(
+        pick in any::<prop::sample::Index>(),
+        edits in prop::collection::vec(edit(), 0..6),
+        level in prop_oneof![Just(Level::X4), Just(Level::X1a2001), Just(Level::X32002)],
+        colours in prop_oneof![Just(Colours::Cmyk), Just(Colours::Grey)],
+    ) {
+        let print = Print {
+            level,
+            condition: Some("FOGRA39".to_owned()),
+            trim: Some((40.0, 40.0)),
+            colours: Some(colours),
+            max_ink: Some(240.0),
+            bleed: Some(3.0),
+            flatten_dpi: 72.0,
+            knock_out_white: true,
+            min_stroke: Some(0.25),
+            max_dpi: Some(100.0),
+            remove_marks: true,
+            title: None,
+        };
+        repaired_or_refused(pick, &edits, Some(print))?;
     }
 }

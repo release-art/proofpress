@@ -461,6 +461,28 @@ mod tests {
     }
 
     #[test]
+    fn the_settings_for_self_publishing_are_read() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/self-publishing.toml");
+        let of = |profile| {
+            let mut o = options(&["x.pdf"]);
+            apply(&mut o, &load(&path, Some(profile)).unwrap(), Path::new("."), profile).unwrap();
+            o
+        };
+        for (profile, level, bound) in [
+            ("ingram-interior", Some(Level::X1a2001), 0.0),
+            ("ingram-cover", Some(Level::X1a2001), 3.2),
+            ("kdp-interior", None, 0.0),
+            ("kdp-cover", None, 3.2),
+        ] {
+            let o = of(profile);
+            assert_eq!(o.layers.pdfx, level, "{profile}");
+            assert_eq!(o.layers.no_pdfx, level.is_none(), "{profile}");
+            assert_eq!(o.sizes.binding_bleed_mm, Some(bound), "{profile}");
+            assert_eq!(o.inks.allow_spot, Some(vec![]), "{profile}");
+        }
+    }
+
+    #[test]
     fn a_switch_on_the_command_line_wins_either_way() {
         // A switch the command line gave either way wins over the file, in both directions.
         let on: Table = "pdfx = 'x5n'\npdfa = true\ncolour = true\nmissing-glyphs = true\nfonts = true\n"

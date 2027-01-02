@@ -8,6 +8,7 @@ use crate::document::Document;
 use crate::file::{self, Entry, Framed, ObjectDamage, Xref};
 use crate::filters::Decoded;
 use crate::pipeline::Limits;
+use crate::repair::Draft;
 use crate::syntax::{self, Dict, Mode, Object, Parser, Read, Value};
 use crate::writer::{name, real, string};
 
@@ -20,6 +21,24 @@ pub(super) struct Recovered {
     pub(super) encrypted: bool,
     /// Whether its objects had to be looked for.
     pub(super) searched: bool,
+}
+
+impl Recovered {
+    /// Say in `draft` how it was done.
+    pub(super) fn said(&self, draft: &mut Draft) {
+        if self.encrypted {
+            draft.note(
+                "6.1.3",
+                "the encryption is removed, which needed no password, and with it what it did not allow",
+            );
+        }
+        if self.searched {
+            draft.note(
+                "6.1.4",
+                "the objects are found by reading the whole file, as its cross-reference table is damaged",
+            );
+        }
+    }
 }
 
 /// Why a file cannot be recovered.

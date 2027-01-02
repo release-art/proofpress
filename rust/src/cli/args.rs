@@ -31,10 +31,11 @@ pub(crate) enum Command {
     /// Verify each PDF against the PDF/X level, the print checks and, when asked, PDF/A and peak ink.
     Verify(Box<Verify>),
     /// Make a PDF valid PDF/A and say what was changed, or say why it cannot be. Reads no config file.
-    Repair(Repair),
+    Repair(Box<Repair>),
 }
 
 /// The `repair` command's options.
+#[expect(clippy::struct_excessive_bools, reason = "independent switches")]
 #[derive(Debug, Args)]
 pub(crate) struct Repair {
     /// The PDF to repair. It is never written over.
@@ -45,8 +46,9 @@ pub(crate) struct Repair {
     /// The PDF/A flavour to make it: 2b or 3b.
     #[arg(long, default_value = "2b")]
     pub(crate) flavour: String,
-    /// Make it PDF/X-4 too, for printing: x4. The file has to say what printing condition it is made for, or
-    /// --cmyk-profile and --output-condition do; RGB stays RGB, with a profile.
+    /// Make it PDF/X too, for printing: x4, x1a-2001 or x3-2002. The file has to say what printing condition it is made for,
+    /// or --cmyk-profile and --output-condition do. In x4 and x3 RGB stays RGB, with a profile; x1a has none, and
+    /// neither x1a nor x3 has transparency, so with either give --to-cmyk or --to-gray for files that need it.
     #[arg(long, value_name = "LEVEL")]
     pub(crate) pdfx: Option<String>,
     /// With --pdfx, the printing condition --cmyk-profile is of, as the ICC's registry names it, e.g. FOGRA39.
@@ -56,6 +58,44 @@ pub(crate) struct Repair {
     /// Without it such a page is cut at its edges.
     #[arg(long, value_name = "WxH", requires = "pdfx")]
     pub(crate) trim_mm: Option<String>,
+    /// With --pdfx, put everything in CMYK by the profile of the printing condition: RGB, profiles and spot inks. Black and
+    /// grey text, lines and areas are printed in black ink alone.
+    #[arg(long, requires = "pdfx")]
+    pub(crate) to_cmyk: bool,
+    /// With --pdfx, put everything in black ink alone, for a black-and-white interior.
+    #[arg(long, requires = "pdfx", conflicts_with = "to_cmyk")]
+    pub(crate) to_gray: bool,
+    /// With --to-cmyk, the most ink there may be at a place, in percent, e.g. 240: where there is more, black takes the
+    /// place of some of the others.
+    #[arg(long, value_name = "PERCENT", requires = "to_cmyk")]
+    pub(crate) max_ink: Option<f64>,
+    /// With --max-ink, the Ghostscript executable that measures the ink of the file made.
+    #[arg(long, default_value = "gs")]
+    pub(crate) gs: String,
+    /// With --pdfx, the resolution, in dots per inch, of the pictures that take the place of transparency where nothing
+    /// else looks the same: at x1a-2001 and x3-2002, and at x4 where --to-cmyk would change how it blends. 300 when
+    /// not given.
+    #[arg(long, value_name = "DPI", requires = "pdfx")]
+    pub(crate) flatten_dpi: Option<f64>,
+    /// With --pdfx, the bleed every page is to have around its finished size, in millimetres. Where a page has less, what
+    /// is at its edges is mirrored outwards, and what it has there already stays on top.
+    #[arg(long, value_name = "MM", requires = "pdfx")]
+    pub(crate) add_bleed: Option<f64>,
+    /// With --pdfx, have white text and areas that are set to overprint, and would not show in print, cover what is under
+    /// them.
+    #[arg(long, requires = "pdfx")]
+    pub(crate) knock_out_white: bool,
+    /// With --pdfx, make lines thinner than this that wide, in points, e.g. 0.25.
+    #[arg(long, value_name = "PT", requires = "pdfx")]
+    pub(crate) min_stroke_pt: Option<f64>,
+    /// With --pdfx, make images finer than this that fine, in dots per inch, e.g. 600, where it makes the file smaller.
+    /// Images of one bit a dot, and those with a table of colours, stay as they are.
+    #[arg(long, value_name = "DPI", requires = "pdfx")]
+    pub(crate) max_dpi: Option<f64>,
+    /// With --pdfx, cut pages to their bleed, or to their finished size when they have none, and so take off crop marks
+    /// and what else is around it.
+    #[arg(long, requires = "pdfx")]
+    pub(crate) remove_marks: bool,
     /// An ICC output profile for CMYK in a file that does not say what its CMYK is. Without one, that is CGATS TR 001
     /// (SWOP), and with --pdfx the file is refused.
     #[arg(long, value_name = "ICC")]
@@ -64,6 +104,10 @@ pub(crate) struct Repair {
     /// Arial, Helvetica, Times, Courier, Symbol and Zapf Dingbats can be replaced, by fonts of the same widths.
     #[arg(long, value_name = "FILE")]
     pub(crate) font: Vec<PathBuf>,
+    /// A folder of TrueType and OpenType fonts, searched with all in it, to embed from where the PDF names a font and does
+    /// not have it: only one of the very name, and that may be embedded. Repeatable; --font goes first.
+    #[arg(long, value_name = "DIR")]
+    pub(crate) font_dir: Vec<PathBuf>,
     /// Report as JSON.
     #[arg(long)]
     pub(crate) json: bool,

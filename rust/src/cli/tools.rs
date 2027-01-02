@@ -279,9 +279,7 @@ pub(crate) fn peak_ink(program: &str, path: &Path, max: f64, warn: Option<f64>, 
     .collect();
     let verdict = match run(program, &args, timeout) {
         Err(Failure::Missing) => fail(
-            format!(
-                "Ghostscript not found ({program}), so peak ink is not measured; install it, set --gs, or drop --tac"
-            ),
+            format!("Ghostscript not found ({program}), so peak ink is not measured; install it, or set --gs"),
             false,
         ),
         Err(Failure::TimedOut) => fail(
@@ -585,9 +583,7 @@ mod tests {
         assert!(said(&truncated)[0].starts_with("Ghostscript could not rasterise the file: "));
         assert_eq!(
             messages(&peak_ink("/nonexistent/gs", pdf, 300.0, None, SECOND)),
-            [
-                "Ghostscript not found (/nonexistent/gs), so peak ink is not measured; install it, set --gs, or drop --tac"
-            ]
+            ["Ghostscript not found (/nonexistent/gs), so peak ink is not measured; install it, or set --gs"]
         );
         assert!(
             peak_ink(dir.to_str().unwrap(), pdf, 300.0, None, SECOND).findings[0]

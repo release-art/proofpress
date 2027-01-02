@@ -240,7 +240,7 @@ fn paint(draft: &mut Draft, page: &Spot, annotations: &[Spot]) {
 }
 
 /// `content` so that nothing it sets holds for what comes after it.
-fn alone(draft: &Draft, content: &[u8]) -> Vec<u8> {
+pub(super) fn alone(draft: &Draft, content: &[u8]) -> Vec<u8> {
     let mut out = b"q\n".to_vec();
     let (mut depth, mut done) = (0_usize, 0);
     for (place, item) in read_placed(content, draft.doc.limits()) {

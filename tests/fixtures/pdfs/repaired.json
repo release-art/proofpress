@@ -236,7 +236,7 @@
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-font-not-embedded": [
-    "refused: the font ProofBox, for text with “-/4DFPX”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font ProofBox, for text with “-/4DFPX”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "x4-font-notdef": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -726,7 +726,7 @@
     "6.6 xmp:CreateDate is taken over from the document information x1",
     "6.6 xmp:CreatorTool is taken over from the document information x1",
     "6.6 xmp:ModifyDate is taken over from the document information x1",
-    "6.6 xmpMM:DocumentID, xmpMM:VersionID, xmpMM:RenditionClass, which PDF/X-4 asks for, are added x1",
+    "6.6 xmpMM:DocumentID, xmpMM:VersionID, xmpMM:RenditionClass, which PDF/X asks for, are added x1",
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-oc-as": [
@@ -1084,7 +1084,7 @@
     "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
     "6.6 the file is labelled PDF/A-2b x1",
     "6.6 the file is labelled PDF/X-4 x1",
-    "6.6 xmp:CreateDate, which PDF/X-4 asks for, are added x1",
+    "6.6 xmp:CreateDate, which PDF/X asks for, are added x1",
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-xmp-bad-modify-date": [
@@ -1094,7 +1094,7 @@
     "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
     "6.6 the file is labelled PDF/A-2b x1",
     "6.6 the file is labelled PDF/X-4 x1",
-    "6.6 xmp:ModifyDate, which PDF/X-4 asks for, are added x1",
+    "6.6 xmp:ModifyDate, which PDF/X asks for, are added x1",
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-xmp-document-id-not-uuid": [
@@ -1131,7 +1131,7 @@
     "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
     "6.6 the file is labelled PDF/A-2b x1",
     "6.6 the file is labelled PDF/X-4 x1",
-    "6.6 xmpMM:DocumentID, which PDF/X-4 asks for, are added x1",
+    "6.6 xmpMM:DocumentID, which PDF/X asks for, are added x1",
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-xmp-no-metadata-date": [
@@ -1150,7 +1150,7 @@
     "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
     "6.6 the file is labelled PDF/A-2b x1",
     "6.6 the file is labelled PDF/X-4 x1",
-    "6.6 xmpMM:RenditionClass, which PDF/X-4 asks for, are added x1",
+    "6.6 xmpMM:RenditionClass, which PDF/X asks for, are added x1",
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-xmp-no-title": [
@@ -1187,7 +1187,7 @@
     "6.6 pdfxid:GTS_PDFXVersion, which no schema defines, is declared in an extension schema x1",
     "6.6 the file is labelled PDF/A-2b x1",
     "6.6 the file is labelled PDF/X-4 x1",
-    "6.6 xmpMM:VersionID, which PDF/X-4 asks for, are added x1",
+    "6.6 xmpMM:VersionID, which PDF/X asks for, are added x1",
     "X-4 6.10.2 what the document information says is in the metadata packet alone x1"
   ],
   "x4-xmp-pdfxid-extra": [

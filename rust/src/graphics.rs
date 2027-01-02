@@ -104,6 +104,8 @@ pub(crate) struct Ink {
     /// Whether overprint is on: `OP` or `op`, whichever an `ExtGState` last set (the print checks do not tell fills
     /// from strokes here).
     pub(crate) overprint: bool,
+    /// Whether fills do, and strokes.
+    pub(crate) overprints: [bool; 2],
     /// A text run's size on the page: its font size by the text rendering matrix's vertical scale; 0 for the rest.
     pub(crate) size: f64,
     /// An image's or shading's own colour family; `None` for the rest, or a shading that is not there.
@@ -143,6 +145,11 @@ pub(crate) struct Ink {
     /// A stroked path's line width on the page: the line width by the CTM's scale (the square root of its
     /// determinant).
     pub(crate) stroke_width: Option<f64>,
+    /// How much larger that is than the width its content sets; `None` for the rest, and in a pattern's cell.
+    pub(crate) scale: Option<f64>,
+    /// Where the operator is that paints it, an offset in the stream it is in, after those of the `Do` operators that lead
+    /// there from the page's own content.
+    pub(crate) at: Vec<usize>,
 }
 
 /// A text-showing operator with the text state it ran in, enough to show the run again elsewhere.
@@ -161,6 +168,8 @@ pub(crate) struct Show {
     pub(crate) h_scale: f64,
     pub(crate) rise: f64,
     pub(crate) render_mode: i64,
+    /// How far it moves the text position, in text space.
+    pub(crate) advance: f64,
     /// Text space to page space when the run began.
     pub(crate) trm: Option<Matrix>,
 }
@@ -324,6 +333,8 @@ struct Walker<'a> {
     deepest: (usize, usize),
     /// Open marked-content sequences, innermost last: each one's MCID (in the page's own content only) and artifact.
     marked: Vec<(Option<i64>, Option<String>)>,
+    /// Where the operator is that is being run, in each of the contents being walked.
+    at: Vec<usize>,
 }
 
 /// Every page's events, in page order.
@@ -337,6 +348,7 @@ pub(crate) fn walk(doc: &Document) -> Vec<Event> {
         patterns: BTreeSet::new(),
         q_depth: 0,
         marked: Vec::new(),
+        at: Vec::new(),
         deepest: (0, 0),
     };
     for (i, page) in doc.pages().iter().enumerate() {
@@ -665,6 +677,7 @@ fn show(op: &Op, state: &mut State, cursor: &mut Cursor) -> Run {
         h_scale: scale,
         rise: state.rise,
         render_mode: state.text_mode,
+        advance,
         trm,
     };
     cursor.text = mul(&translation(advance, 0.0), &cursor.text);
@@ -706,6 +719,7 @@ fn ink(state: &State, size: f64, space: Option<Family>) -> Ink {
         fill: state.ink.clone(),
         stroke: state.ink_stroke.clone(),
         overprint: state.overprint,
+        overprints: [state.op_fill, state.op_stroke],
         size,
         space,
         own_space: None,
@@ -726,6 +740,8 @@ fn ink(state: &State, size: f64, space: Option<Family>) -> Ink {
         artifact: None,
         show: None,
         stroke_width: None,
+        scale: None,
+        at: Vec::new(),
     }
 }
 
@@ -886,6 +902,7 @@ impl Walker<'_> {
 
     fn push(&mut self, kind: Kind, uses: Vec<Use>, bbox: Option<Rect>, state: &State, frames: &[Location], ink: Ink) {
         let mut ink = ink;
+        ink.at.clone_from(&self.at);
         ink.mcid = self.marked.iter().rev().find_map(|(m, _)| *m);
         ink.artifact = self.marked.iter().rev().find_map(|(_, a)| a.clone());
         let visible = if kind == Kind::Shading {
@@ -1058,6 +1075,7 @@ impl Walker<'_> {
         let named = |n: &[u8]| components(doc, resource(doc, resources, b"ColorSpace", n)?);
         let content = content::read(&slices, &self.limits, &named);
         let mut stack: Vec<State> = Vec::new();
+        let depth = self.at.len();
         let base = initial.ctm;
         let mut state = initial;
         let mut cursor = Cursor {
@@ -1067,6 +1085,11 @@ impl Walker<'_> {
             clip: false,
         };
         for item in &content.items {
+            self.at.truncate(depth);
+            self.at.push(match item {
+                Item::Image(image) => image.at.offset,
+                Item::Op(op) => op.at.offset,
+            });
             let op = match item {
                 Item::Image(image) => {
                     self.inline_image(image, resources, &state, frames, page);
@@ -1103,6 +1126,7 @@ impl Walker<'_> {
                         .map_or(1.0, |[sx, ry, rx, sy, _, _]| (sx * sy - ry * rx).abs().sqrt());
                     let painted = Ink {
                         stroke_width: roles.contains(&Role::Stroke).then_some(state.line_width * scale),
+                        scale: state.ctm.filter(|_| roles.contains(&Role::Stroke)).map(|_| scale),
                         ..ink(&state, 0.0, None)
                     };
                     self.paint(resources, kind, roles, &state, frames, page, bbox, painted);
@@ -1131,29 +1155,33 @@ impl Walker<'_> {
                         text_ink(&state, run),
                     );
                 }
-                b"sh" => {
-                    let shading = last
-                        .and_then(Object::name)
-                        .and_then(|n| resource(self.doc, resources, b"Shading", n))
-                        .and_then(Object::dict);
-                    let space = shading.and_then(|s| s.get(b"ColorSpace"));
-                    let family = shading.map(|_| family::classify(self.doc, space, resources));
-                    let inks = shading.map_or_default(|_| family::spot_names(self.doc, space, resources));
-                    self.spots(inks, frames);
-                    let uses = space.map(|s| self.use_of(resources, Role::Shading, s, &state));
-                    let painted = Ink {
-                        name: last.and_then(Object::name).map_or_default(<[u8]>::to_vec),
-                        own_space: space.cloned(),
-                        ..ink(&state, 0.0, family)
-                    };
-                    self.push(Kind::Shading, uses.into_iter().collect(), None, &state, frames, painted);
-                }
+                b"sh" => self.shading(op, resources, &state, frames),
                 b"Do" => self.xobject(resources, last, &state, frames, page),
                 _ => {}
             }
         }
         // States this content saved and never restored end with it.
         self.q_depth -= stack.len();
+        self.at.truncate(depth);
+    }
+
+    /// What `sh` paints.
+    fn shading(&mut self, op: &Op, resources: Option<&Dict>, state: &State, frames: &[Location]) {
+        let named = op.operands.last().and_then(Object::name);
+        let shading = named
+            .and_then(|n| resource(self.doc, resources, b"Shading", n))
+            .and_then(Object::dict);
+        let space = shading.and_then(|s| s.get(b"ColorSpace"));
+        let family = shading.map(|_| family::classify(self.doc, space, resources));
+        let inks = shading.map_or_default(|_| family::spot_names(self.doc, space, resources));
+        self.spots(inks, frames);
+        let uses = space.map(|s| self.use_of(resources, Role::Shading, s, state));
+        let painted = Ink {
+            name: named.map_or_default(<[u8]>::to_vec),
+            own_space: space.cloned(),
+            ..ink(state, 0.0, family)
+        };
+        self.push(Kind::Shading, uses.into_iter().collect(), None, state, frames, painted);
     }
 
     /// An inline image: its unit square, in its colour space or, for a mask, the fill colour.
@@ -1339,6 +1367,7 @@ impl Walker<'_> {
                     return (BTreeSet::new(), Vec::new());
                 };
                 let mut inner = Walker {
+                    at: Vec::new(),
                     doc,
                     limits: Limits::default(),
                     events: Vec::new(),
@@ -2249,6 +2278,7 @@ mod tests {
         )
         .unwrap();
         let walker = Walker {
+            at: Vec::new(),
             doc: &doc,
             limits: Limits::default(),
             events: Vec::new(),

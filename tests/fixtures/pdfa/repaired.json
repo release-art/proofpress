@@ -188,7 +188,7 @@
   ],
   "catalog-2.0": [],
   "cff-real-empty": [
-    "refused: the font ABCDEF+Proof, for text with “AB”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font ABCDEF+Proof, for text with “AB”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "cff-real-good": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -346,7 +346,7 @@
     "6.2.3 a PDF/A output intent is added, with sRGB x1"
   ],
   "font-bare": [
-    "refused: the font Mine, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font Mine, for text with “A”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "font-composite-cidset": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -408,7 +408,7 @@
     "6.2.3 a PDF/A output intent is added, with sRGB x1"
   ],
   "font-composite-odd": [
-    "refused: the font ABCDEF+Proof is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font ABCDEF+Proof is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "font-composite-text-base-range": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -451,10 +451,10 @@
     "6.2.3 a PDF/A output intent is added, with sRGB x1"
   ],
   "font-nameless": [
-    "refused: the font Unnamed, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font Unnamed, for text with “A”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "font-no-descendant": [
-    "refused: the font Mine is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font Mine is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "font-standard": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -462,7 +462,7 @@
     "6.2.3 a PDF/A output intent is added, with sRGB x1"
   ],
   "font-truetype-damaged": [
-    "refused: the font ABCDEF+Proof, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font ABCDEF+Proof, for text with “A”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "font-truetype-differences": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -533,7 +533,7 @@
     "6.2.3 a PDF/A output intent is added, with sRGB x1"
   ],
   "font-type1-cff-unnamed": [
-    "refused: the font ABCDEF+Proof, for text with “AB”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font ABCDEF+Proof, for text with “AB”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "font-type1-charset": [
     "6.1 the file is written anew, without what nothing refers to x1",
@@ -1414,7 +1414,7 @@
     "6.2.3 a PDF/A output intent is added, with sRGB x1"
   ],
   "type1-blank-bar": [
-    "refused: the font ABCDEF+Proof, for text with “A”, is not in the file; give it with --font FILE to have it embedded"
+    "refused: the font ABCDEF+Proof, for text with “A”, is not in the file; give it with --font FILE or --font-dir DIR to have it embedded"
   ],
   "type1-count": [
     "6.1 the file is written anew, without what nothing refers to x1",

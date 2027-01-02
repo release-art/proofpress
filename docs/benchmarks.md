@@ -59,7 +59,7 @@ in the wild are PDF/A.
 
 ## Repair
 
-`proof-pdf repair` ran over the same 44,608 PDFs on 29 December 2026, with the code of 0.7.0, and veraPDF judged every file it
+`proof-pdf repair` ran over the same 44,608 PDFs on 30 December 2026, with the code of 0.8.0, and veraPDF judged every file it
 repaired. The first column is the web PDFs of the
 [benchmark of Kura](https://github.com/alam00000/bentopdf-kura), an open-source PDF/A converter, byte for byte the same files.
 
@@ -120,7 +120,7 @@ clearly, and 167 have one with more than 1%. `repair` names those pages. The cau
 
 ### For print, with `--pdfx x4`
 
-`proof-pdf repair --pdfx x4` ran over the same files on 29 December 2026, with the code of 0.7.0. A file with a printing condition
+`proof-pdf repair --pdfx x4` ran over the same files on 30 December 2026, with the code of 0.8.0. A file with a printing condition
 of its own kept it; all others were made for FOGRA39 with the ISO Coated v2 (ECI) profile, as if the user had given both.
 
 | To PDF/X-4 and PDF/A-2b | Kura's set | The rest | All |
@@ -176,6 +176,32 @@ the pixels of a plate do, by more than 5%.
 - On a screen, 1,363 of the results (3.4%) have a page that looks different, and 277 have one with more than 1% of it changed. Beside
   the causes under PDF/A, 189 of them have lost or gained something as annotations and form fields became what would print.
 
+### For print, with `--pdfx x1a-2001` and `--to-cmyk`
+
+PDF/X-1a allows neither transparency nor RGB, so here `repair` changes the most. It ran over 3,000 of the 44,608 files, taken at
+random, on 31 December 2026, with the code of 0.8.0 and for FOGRA39.
+
+| To PDF/X-1a:2001 and PDF/A-2b | Files |
+|---|---|
+| Written | 2,745 |
+| Refused, with the reason | 246 |
+| Unreadable | 9 |
+| **Written, and failed by veraPDF at PDF/A-2b** | **0** |
+
+- **Only proof-pdf's own checks say that they are valid PDF/X-1a**, as with PDF/X-4.
+- In 305 of the files transparency was painted in the colours that come out, and in 230 some of it became a picture.
+- **The look.** Ghostscript printed the first six pages of 2,707 files as PDF/X-4, which keeps colours and transparency, and as
+  PDF/X-1a: 7,084 pages. On 38 (0.5%) more than 0.2% of the page has another tone. We looked at the worst page of each of the 28 files
+  they are in, and none has a colour that is clearly another. One has an image Ghostscript cannot read in the original. In the others
+  text and thin lines became part of a picture, and Ghostscript draws those less bold, or black is lighter for the reason below.
+- PDF/X-4 with `--to-cmyk`, over the same files: 2,735 written, 256 refused, none failed by veraPDF. In 11 of them pages that blend in
+  RGB had their transparency taken out, as they would look clearly different in CMYK. 9 of 7,131 pages have another tone.
+- Greys and blacks in RGB become black ink alone, which is lighter than the black of four inks that Ghostscript makes of
+  them.
+- PDF/X-3 with `--to-gray`, `--max-ink`, `--add-bleed` and four other options ran over the same 3,000 files: 2,742 written, none
+  failed by veraPDF, and one not done in two minutes. That one, a scanned book of 1,178 pages, takes three minutes, and veraPDF passes
+  it too.
+
 ## Speed
 
 PDF/A-2b over the 986 files of the corpus's `PDF_A-2b` folder, the middle of three runs:
@@ -203,7 +229,7 @@ We know of no public PDF/X suite that gives a verdict for each file, so there is
 | What | Size | Where |
 |---|---|---|
 | Python tests | 956 | `tests/`, in CI |
-| Rust tests | 592, and 302 Gherkin scenarios, covering every line, region and function | `rust/`, in CI |
+| Rust tests | 671, and 302 Gherkin scenarios, covering every line, region and function | `rust/`, in CI |
 | Print and PDF/X fixtures | 410 PDFs | `tests/fixtures/pdfs/`, committed |
 | PDF/A fixtures | 416 PDFs, with veraPDF's answer at each flavour it judges (4,568 in all) | `tests/fixtures/pdfa/`, committed |
 | Encrypted fixtures, for `repair` | 7 PDFs | `tests/fixtures/repair/`, committed |
@@ -226,4 +252,4 @@ It lists each file the two fail for different rules. Preflight ran as
 `bin/suites/pdfa.sh --all` and `bin/suites/pdfx.sh --all` repeat the runs over the whole test base.
 `bin/suites/repair.sh PATH` repairs any folder of PDFs and has veraPDF judge the results; `--all` takes the test base. With
 `--cmyk-profile FILE --output-condition NAME` it makes PDF/X-4 too, and `bin/suites/inks.sh` with the same options then compares the
-plates.
+plates. `--pdfx x1a-2001 --option=--to-cmyk --sample 3000` makes the PDF/X-1a run.
