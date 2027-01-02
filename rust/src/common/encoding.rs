@@ -7,6 +7,8 @@
 //! D): codes PDF leaves unassigned (`WinAnsiEncoding`'s unused codes are its bullet), `space` for the no-break space and `hyphen` for the soft hyphen, and Mac OS Roman's
 //! currency sign where Apple later put the euro.
 
+use std::sync::LazyLock;
+
 use read_fonts::ps::{PredefinedEncoding, agl};
 
 use crate::document::{Dict, Document, Object, Value};
@@ -38,23 +40,34 @@ impl Base {
             Self::Standard => named(PredefinedEncoding::Standard.name(code)),
             Self::MacExpert => named(PredefinedEncoding::Expert.name(code)),
             Self::WinAnsi | Self::MacRoman => {
-                let ch = self.char(code)?;
-                if ch == '\u{a0}' {
-                    return Some("space".to_owned());
-                }
-                if ch == '\u{ad}' {
-                    return Some("hyphen".to_owned());
-                }
-                let mut buf = [0u8; 64];
-                // The list has two names for these, and PDF's tables the other one.
-                let name = agl::char_to_name(ch, &mut buf).map(|name| match name {
-                    "ilde" => "tilde",
-                    "middot" => "periodcentered",
-                    _ => name,
+                // To find a character's name takes a search of the whole list, and a font asks for many.
+                static NAMES: LazyLock<[Vec<Option<String>>; 2]> = LazyLock::new(|| {
+                    [Base::WinAnsi, Base::MacRoman].map(|base| (0..=255).map(|c| base.listed(c)).collect())
                 });
-                name.map(str::to_owned)
+                let [windows, roman] = &*NAMES;
+                let own = if self == Self::WinAnsi { windows } else { roman };
+                own.get(usize::from(code)).cloned().flatten()
             }
         }
+    }
+
+    /// The name the Adobe Glyph List has for the character of `code`.
+    fn listed(self, code: u8) -> Option<String> {
+        let ch = self.char(code)?;
+        if ch == '\u{a0}' {
+            return Some("space".to_owned());
+        }
+        if ch == '\u{ad}' {
+            return Some("hyphen".to_owned());
+        }
+        let mut buf = [0u8; 64];
+        // The list has two names for these, and PDF's tables the other one.
+        let name = agl::char_to_name(ch, &mut buf).map(|name| match name {
+            "ilde" => "tilde",
+            "middot" => "periodcentered",
+            _ => name,
+        });
+        name.map(str::to_owned)
     }
 
     /// The character `code` stands for in Windows 1252 or Mac OS Roman, as PDF's tables assign it.

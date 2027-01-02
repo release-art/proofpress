@@ -1,7 +1,7 @@
 //! Fonts and the programs embedded for them: every glyph shown has to be in the program, and as wide there as the font's
 //! dictionary says. That is where readers take the place of the next glyph from, so it is the program that is changed.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use super::draft::{Draft, Spot, name, reference};
@@ -92,11 +92,7 @@ pub(crate) fn mend(draft: &mut Draft, flavour: Flavour, rules: &HashSet<String>,
             procedures(draft, &spot, &font.codes);
             continue;
         }
-        let program = font.program.take().and_then(|file| {
-            let data = draft.data(file.num, false).unwrap_or_default();
-            Program::read(file.format, data).map(|program| (file, program))
-        });
-        let Some((file, program)) = program else {
+        let Some((file, program)) = program(draft, &mut font) else {
             // Text nobody sees needs no font; what the rules ask for besides, any will do for.
             if font.visible || UNSEEN.iter().any(|rule| rules.contains(*rule)) {
                 missing::mend(draft, &spot, &font.codes, given);
@@ -117,6 +113,26 @@ pub(crate) fn mend(draft: &mut Draft, flavour: Flavour, rules: &HashSet<String>,
             _ => named(draft, &spot, &file, &font.codes),
         }
     }
+}
+
+/// The program embedded for a font, when it can be read.
+fn program(draft: &Draft, font: &mut Used) -> Option<(Embedded, Program)> {
+    let file = font.program.take()?;
+    let data = draft.data(file.num, false).unwrap_or_default();
+    Program::read(file.format, data).map(|program| (file, program))
+}
+
+/// The names of the fonts that text is set in and that are not there.
+pub(crate) fn lacking(draft: &mut Draft, flavour: Flavour) -> BTreeSet<String> {
+    fonts(draft);
+    let lacks = |font: &mut Used| {
+        draft.name(&Spot::object(font.num), b"Subtype") != Some(b"Type3") && program(draft, font).is_none()
+    };
+    let mut used = pdfa::fonts_used(&draft.doc, flavour);
+    let lacking = used.iter_mut().filter_map(|font| lacks(font).then_some(font.num));
+    lacking
+        .flat_map(|num| missing::names(draft, &Spot::object(num)))
+        .collect()
 }
 
 /// Every font resources name, made an object of its own.

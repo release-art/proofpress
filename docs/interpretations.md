@@ -249,3 +249,27 @@ Where we knowingly differ from veraPDF:
     invisible text passes there.
   - **Symbolic TrueType fonts** (6.5.4) keep one `cmap` subtable: (3, 0), else (1, 0), else the first.
   - **JPEG 2000** (6.27): the first colour specification stays. An image that is not baseline is refused.
+- **`repair`'s options for printers** change how a job prints, so nothing below is done without its option:
+  - **`--to-cmyk`** goes through the profile of the printing condition, by relative colorimetry with black point compensation. A grey or
+    black of text, lines and fills in RGB or grey is black ink alone, and white is paper. CMYK in the press's own colours keeps its
+    values, `DeviceGray` stays, and a spot colour becomes its alternate. `/All` is the same tint of all four inks.
+  - Soft masks are not colours that print and stay as they are.
+  - A page blends in the space of its own group. Where that is RGB, colours that transparency makes are worked out in RGB, as sRGB, and
+    only then become ink; what transparency does not touch keeps its own inks. A page that names no space blends in CMYK, as on the
+    press. A group inside the page that names another space than the page does is not followed: it blends as the page.
+  - At PDF/X-4 transparency stays, and blends in CMYK. Only a page that blended in RGB, and would look clearly different on more than
+    0.2% of it (25 steps of 255, over areas and not edges), has its transparency taken out as for PDF/X-1a. The report says so. A
+    knockout group stays as it is.
+  - **`--max-ink`** holds each colour and image to the limit. What overprints or multiplies adds to what is beneath, so the peak on the
+    page is measured by Ghostscript and said, not promised.
+  - **PDF/X-1a and X-3** (ISO 15930-1 and 15930-3): transparency is worked out as in an isolated group of the page. A flat colour
+    over a flat colour stays a vector in the colour the two make. The rest is a picture, with text and lines above it kept. Where there
+    was transparency, what overprints covers what is beneath it, and the report says so. A knockout group with something transparent
+    above something else is refused: our renderer does not know such groups.
+  - Those levels take the document information from the XMP packet, and store images as PDF 1.3 can: JPEG 2000, JBIG2 and 16 bits a
+    part are written anew.
+  - **`--add-bleed`** mirrors what is painted at each edge that has something on it, for the width of the bleed. An edge that has bleed
+    already is left alone.
+  - **`--min-stroke-pt`** widens what is stroked. A thin area that is filled looks the same and is not a line, so it stays.
+  - **`--max-dpi`** averages pixels. Images of 1 bit or with a colour table stay, since averages are not in them.
+  - **`--remove-marks`** cuts at the bleed, so a mark inside the bleed stays.

@@ -50,8 +50,7 @@ class TestVerifyFile:
         assert [(f.check, f.message) for f in report.errors] == [
             (
                 "tac",
-                "Ghostscript not found (/nonexistent/gs), so peak ink is not measured; "
-                "install it, set --gs, or drop --tac",
+                "Ghostscript not found (/nonexistent/gs), so peak ink is not measured; install it, or set --gs",
             )
         ]
 

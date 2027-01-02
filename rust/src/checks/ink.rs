@@ -33,7 +33,7 @@ fn part(fill: &Fill, to: usize) -> &[f64] {
     fill.value.get(..to.min(fill.value.len())).unwrap_or_default()
 }
 
-fn is_white(fill: &Fill) -> bool {
+pub(crate) fn is_white(fill: &Fill) -> bool {
     let (need, white): (usize, fn(&[f64]) -> bool) = match fill.family {
         Family::Gray => (1, |v| v.iter().all(|x| *x >= 1.0 - EPSILON)),
         Family::Rgb => (3, |v| v.iter().all(|x| *x >= 1.0 - EPSILON)),

@@ -447,7 +447,8 @@ fn predict(data: &mut Vec<u8>, p: &Params) -> Result<(), Damage> {
         .filter(|b| [1, 2, 4, 8, 16].contains(b))
         .ok_or(bad)?;
     let columns = usize::try_from(p.columns).ok().filter(|&c| c >= 1).ok_or(bad)?;
-    let row = (colors * bits * columns).div_ceil(8);
+    // A row wider than there is memory is wider than the data, whatever it says.
+    let row = (colors * bits).saturating_mul(columns).div_ceil(8);
     let pixel = (colors * bits).div_ceil(8);
     match p.predictor {
         2 => tiff(data, row, colors, bits),
@@ -841,6 +842,7 @@ mod tests {
             plain(&compress_to_vec_zlib(data, 6), &[(Filter::Flate, p)]).unwrap()
         };
         assert_eq!(tiff(&[1, 1, 1, 5, 1, 1], 1, 8, 3), [1, 2, 3, 5, 6, 7]);
+        assert_eq!(tiff(&[1, 1, 1], 1, 8, i64::MAX), [1, 2, 3]);
         assert_eq!(tiff(&[0b0101_0000], 1, 1, 4), [0b0110_0000]);
         assert_eq!(tiff(&[0x11, 0x11], 1, 4, 4), [0x12, 0x34]);
         assert_eq!(tiff(&[0b0101_0101], 1, 2, 4), [0b0110_1100]);

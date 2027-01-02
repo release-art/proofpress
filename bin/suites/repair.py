@@ -1,7 +1,7 @@
 """Repair real files, have veraPDF judge every result, and count what happens.
 
     bin/suites/repair.sh [PATH ... | --set NAME ... | --all] [--sample N] [--flavour 2b] [--keep DIR] [--jobs N]
-                          [--cmyk-profile FILE --output-condition NAME]
+                          [--cmyk-profile FILE --output-condition NAME [--pdfx LEVEL]] [--option=OPTION ...]
 
 A PATH is a PDF or a folder of them. --set adds every distinct PDF of that folder under proof-pdf-test-db/samples/,
 and --all every folder; files marked malicious are always left out, since they belong in a sandbox. --sample takes N
@@ -9,8 +9,11 @@ of them, the same ones each time. Each file ends as one of: valid (it was alread
 broken (a crash, a timeout, or a result veraPDF fails or has no verdict on). Results go to
 rust/target/pdfa/repair-FLAVOUR.tsv; --keep keeps the repaired files too. Exits 1 on anything broken.
 
-With --cmyk-profile and --output-condition the files are made PDF/X-4 as well: by the printing condition a file has, or
-for the one given where it has none. veraPDF judges the PDF/A half only. Results go to repair-x4-FLAVOUR.tsv.
+With --cmyk-profile and --output-condition the files are made PDF/X as well, PDF/X-4 unless --pdfx gives another LEVEL:
+by the printing condition a file has, or for the one given where it has none. veraPDF judges the PDF/A half only.
+Results go to repair-LEVEL-FLAVOUR.tsv.
+
+--option gives repair an option more, such as --option=--add-bleed=3; results then go to repair-...-asked.tsv.
 """
 
 import argparse
@@ -57,7 +60,6 @@ def repair(path: pathlib.Path, output: pathlib.Path, options: list[str], timeout
 
 def for_print(path: pathlib.Path, output: pathlib.Path, options: list[str], press: list[str], timeout: float):
     """What becomes of *path* by its own printing condition, else for *press*."""
-    options = [*options, "--pdfx", "x4"]
     outcome, why = repair(path, output, options, timeout)
     if outcome == "refused" and any("--output-condition" in w or "--cmyk-profile" in w for w in why):
         outcome, why = repair(path, output, [*options, *press], timeout)
@@ -65,12 +67,13 @@ def for_print(path: pathlib.Path, output: pathlib.Path, options: list[str], pres
     return outcome, why
 
 
-def batch(files: list[pathlib.Path], folder: pathlib.Path, flavour: str, press: list[str], timeout: float, keep: bool):
+def batch(
+    files: list[pathlib.Path], folder: pathlib.Path, options: list[str], press: list[str], timeout: float, keep: bool
+):
     """Repair *files* and have veraPDF judge the results: rows of path, outcome and why."""
     rows, outputs = [], {}
     for file in files:
         output = folder / f"{hashlib.sha256(str(file).encode()).hexdigest()[:16]}.pdf"
-        options = ["--flavour", flavour]
         outcome, why = (
             for_print(file, output, options, press, timeout) if press else repair(file, output, options, timeout)
         )
@@ -79,7 +82,7 @@ def batch(files: list[pathlib.Path], folder: pathlib.Path, flavour: str, press: 
         rows.append((file, outcome, why))
     if outputs:
         with FEW:
-            answers = pdfa.verapdf([pathlib.Path(o) for o in outputs], flavour)
+            answers = pdfa.verapdf([pathlib.Path(o) for o in outputs], options[1])
         for output, at in outputs.items():
             rules = answers[output]
             if rules is None or rules:
@@ -97,7 +100,7 @@ def line(row: tuple[pathlib.Path, str, list[str]]) -> str:
 
 def shape(reason: str) -> str:
     """A reason without what is this file's own, to count."""
-    rule = re.match(r"PDF/A-\w+ ([\d.]+-\d+): |PDF/X-4 (x4[\w.-]+): ", reason)
+    rule = re.match(r"PDF/A-\w+ ([\d.]+-\d+): |PDF/X-\w+(?::\d+)? (x\d\w*\.[\w.-]+): ", reason)
     return rule[1] or rule[2] if rule else re.sub(r"\d+", "N", reason)[:150]
 
 
@@ -111,20 +114,25 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--keep", type=pathlib.Path, help="a folder to keep the repaired files in")
     parser.add_argument("--jobs", type=int, default=max((os.cpu_count() or 4) - 2, 1))
-    parser.add_argument("--cmyk-profile", help="make PDF/X-4 too: the profile of the press")
+    parser.add_argument("--cmyk-profile", help="make PDF/X too: the profile of the press")
     parser.add_argument("--output-condition", help="the name of its printing condition, such as FOGRA39")
+    parser.add_argument("--pdfx", default="x4", help="with those, the level: x4, x1a-2001 or x3-2002")
+    parser.add_argument("--option", action="append", default=[], help="an option more for repair, as --option=--x=1")
     args = parser.parse_args()
+    options = ["--flavour", args.flavour, *args.option]
     press = ["--cmyk-profile", args.cmyk_profile, "--output-condition", args.output_condition]
     if None in press:
         if args.cmyk_profile or args.output_condition:
             parser.error("--cmyk-profile and --output-condition go together")
         press = []
+    else:
+        options += ["--pdfx", args.pdfx]
     files = pdfa.selected(args)
     pdfa.build()
     if args.sample and args.sample < len(files):
         files = sorted(random.Random(0).sample(files, args.sample))
     pdfa.OUT.mkdir(parents=True, exist_ok=True)
-    target = pdfa.OUT / f"repair-{'x4-' if press else ''}{args.flavour}.tsv"
+    target = pdfa.OUT / f"repair-{f'{args.pdfx}-' if press else ''}{args.flavour}{'-asked' if args.option else ''}.tsv"
     target.write_text("")
     rows = []
     with tempfile.TemporaryDirectory() as temporary, concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
@@ -132,7 +140,7 @@ def main() -> int:
         folder.mkdir(parents=True, exist_ok=True)
         size = max(1, min(BATCH, len(files) // args.jobs + 1))
         batches = [files[i : i + size] for i in range(0, len(files), size)]
-        work = [pool.submit(batch, b, folder, args.flavour, press, args.timeout, bool(args.keep)) for b in batches]
+        work = [pool.submit(batch, b, folder, options, press, args.timeout, bool(args.keep)) for b in batches]
         for done in concurrent.futures.as_completed(work):
             rows += done.result()
             # A run of hours that is cut off has its rows so far.

@@ -21,9 +21,9 @@ use crate::document::Value;
 pub(crate) mod rewrite;
 
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
-const DC: &str = "http://purl.org/dc/elements/1.1/";
-const PDF: &str = "http://ns.adobe.com/pdf/1.3/";
-const XMP: &str = "http://ns.adobe.com/xap/1.0/";
+pub(crate) const DC: &str = "http://purl.org/dc/elements/1.1/";
+pub(crate) const PDF: &str = "http://ns.adobe.com/pdf/1.3/";
+pub(crate) const XMP: &str = "http://ns.adobe.com/xap/1.0/";
 const MM: &str = "http://ns.adobe.com/xap/1.0/mm/";
 const RIGHTS: &str = "http://ns.adobe.com/xap/1.0/rights/";
 const JOBS: &str = "http://ns.adobe.com/xap/1.0/bj/";

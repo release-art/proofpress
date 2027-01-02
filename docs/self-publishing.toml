@@ -1,0 +1,45 @@
+# What two self-publishing printers ask for, as `verify` profiles, with the `repair` command that gets a PDF there.
+# Copy it beside the job as proof-pdf.toml and set trim-mm to the size of the book. The numbers are the printers' published
+# ones as read in December 2026: check them against the printer's current guide, which wins.
+#
+#   proof-pdf verify book.pdf --profile ingram-interior
+#
+# IngramSpark, interior in colour and cover. The press profile is what the CMYK is made for; ask the printer if in doubt.
+#
+#   proof-pdf repair book.pdf -o book-x1a.pdf --pdfx x1a-2001 --to-cmyk --max-ink 240 --remove-marks --add-bleed 3.2 \
+#     --cmyk-profile PRESS.icc --output-condition CONDITION
+#
+# Interior in black: --to-gray in place of --to-cmyk --max-ink 240.
+#
+# KDP: the same, with --min-stroke-pt 0.75 --max-dpi 600 added and without --max-ink 240.
+#
+# --add-bleed is for pages with something at their edge and no bleed; leave it out for a book of text.
+
+schema = 1
+
+[verify]
+trim-mm = "152.4x228.6"     # 6 x 9 in
+bleed-mm = 3.2              # 0.125 in
+binding-bleed-mm = 0        # interiors have none at the spine
+no-marks = true
+min-dpi = 300
+allow-spot = []             # none
+
+[profiles.ingram-interior.verify]
+pdfx = "x1a-2001"           # or x3-2002
+tac = true                  # needs Ghostscript
+max-tac = 240
+
+[profiles.ingram-cover]
+extends = "ingram-interior"
+verify = { binding-bleed-mm = 3.2 }
+
+[profiles.kdp-interior.verify]
+pdfx = false                # KDP asks for no level of PDF/X
+max-dpi = 600
+min-stroke-pt = 0.75
+min-text-pt = 7
+
+[profiles.kdp-cover]
+extends = "kdp-interior"
+verify = { binding-bleed-mm = 3.2 }

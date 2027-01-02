@@ -13,6 +13,7 @@ use super::{
 };
 use crate::common::date;
 use crate::document::Document;
+use crate::findings::Level as XLevel;
 
 /// A packet to put in a metadata stream's place, and what changed in it.
 #[derive(Debug, Default, PartialEq)]
@@ -22,8 +23,9 @@ pub(crate) struct Rewritten {
     pub(crate) changes: Vec<String>,
 }
 
-/// What a PDF/X-4 says of itself, for [`rewrite`].
+/// What a PDF/X file says of itself, for [`rewrite`].
 pub(crate) struct Pdfx<'a> {
+    pub(crate) level: XLevel,
     /// What to call a document that has no title.
     pub(crate) title: &'a str,
     /// Whether the document information says that the file is trapped, when it says so either way.
@@ -313,7 +315,7 @@ impl Sound {
             }
         }
         if !added.is_empty() {
-            changes.push(format!("{}, which PDF/X-4 asks for, are added", added.join(", ")));
+            changes.push(format!("{}, which PDF/X asks for, are added", added.join(", ")));
         }
         let titled = self
             .get(DC, "title")
@@ -340,8 +342,14 @@ impl Sound {
         self.properties.retain(|p| p.ns != PDFX_ID);
         self.properties
             .retain(|p| p.ns != PDFX || !p.name.starts_with("GTS_PDFX"));
-        self.put(PDFX_ID, "GTS_PDFXVersion", "PDF/X-4");
-        changes.push("the file is labelled PDF/X-4".to_owned());
+        // The older parts have the label in the document information alone.
+        if pdfx.level == XLevel::X4 {
+            self.put(PDFX_ID, "GTS_PDFXVersion", "PDF/X-4");
+        }
+        changes.push(format!(
+            "the file is labelled {}",
+            pdfx.level.title().unwrap_or_default()
+        ));
     }
 
     /// Add `item`, whose type is `of`, to the extension schema of its namespace.

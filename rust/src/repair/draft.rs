@@ -365,7 +365,7 @@ impl Draft {
         self.remove(&spot, b"DecodeParms");
         self.set(&spot, b"Filter", Value::Name(b"FlateDecode".to_vec()));
         self.doc
-            .set_data(num, miniz_oxide::deflate::compress_to_vec_zlib(data, 9));
+            .set_data(num, miniz_oxide::deflate::compress_to_vec_zlib(data, 6));
     }
 
     /// Take off image stream `num` the filters before its image format's own; whether that could be done.

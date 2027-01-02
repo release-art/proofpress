@@ -61,7 +61,7 @@ def compared(pdf: pathlib.Path, options: list[str], pages: int) -> tuple[str, di
     with tempfile.TemporaryDirectory() as temporary:
         folder = pathlib.Path(temporary)
         made = folder / "made.pdf"
-        outcome, why = for_print(pdf, made, ["--flavour", "2b"], options, 600)
+        outcome, why = for_print(pdf, made, ["--flavour", "2b", "--pdfx", "x4"], options, 600)
         if outcome != "repaired":
             return outcome, {}, why
         (folder / "press.icc").write_bytes(press(made))

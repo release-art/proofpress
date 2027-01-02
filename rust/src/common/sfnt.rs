@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use read_fonts::FontRef;
 use read_fonts::types::Tag;
+use read_fonts::{FileRef, FontRef};
 
 /// The bytes of the table `tag` in the font program `data`, `None` when `data` is not a font program or has no such
 /// table, or the table runs past the end.
@@ -39,8 +39,18 @@ pub(crate) fn with_one_cmap(data: &[u8]) -> Option<Vec<u8>> {
     with_tables(data, vec![(*b"cmap", Some(cmap))])
 }
 
+/// The fonts in `data`: one, or those of a collection (ISO/IEC 14496-22, 4.6.3).
+pub(crate) fn fonts(data: &[u8]) -> impl Iterator<Item = FontRef<'_>> {
+    FileRef::new(data).into_iter().flat_map(|file| file.fonts()).flatten()
+}
+
 /// `data` with the tables `new` in place of its own, or with those that are `None` left out.
 pub(crate) fn with_tables(data: &[u8], new: Vec<([u8; 4], Option<Vec<u8>>)>) -> Option<Vec<u8>> {
+    alone(&FontRef::new(data).ok()?, new)
+}
+
+/// `font` as a file of its own, with the tables `new` as in [`with_tables`].
+pub(crate) fn alone(font: &FontRef<'_>, new: Vec<([u8; 4], Option<Vec<u8>>)>) -> Option<Vec<u8>> {
     let sum = |bytes: &[u8]| {
         let words = bytes.chunks(4).map(|word| {
             let mut whole = [0; 4];
@@ -49,7 +59,6 @@ pub(crate) fn with_tables(data: &[u8], new: Vec<([u8; 4], Option<Vec<u8>>)>) -> 
         });
         words.fold(0_u32, u32::wrapping_add)
     };
-    let font = FontRef::new(data).ok()?;
     let mut tables = BTreeMap::new();
     for record in font.table_directory.table_records() {
         // One that runs past the end is lost to readers too.
@@ -69,7 +78,7 @@ pub(crate) fn with_tables(data: &[u8], new: Vec<([u8; 4], Option<Vec<u8>>)>) -> 
     let count = u16::try_from(tables.len()).unwrap_or(u16::MAX);
     let power = count.ilog2();
     let range = 16_u16 << power;
-    let mut out = data.get(..4).unwrap_or_default().to_vec();
+    let mut out = font.table_directory.sfnt_version().to_be_bytes().to_vec();
     for number in [
         count,
         range,

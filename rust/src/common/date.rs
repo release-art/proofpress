@@ -77,6 +77,18 @@ impl Date {
         )
     }
 
+    /// The date as PDF writes it.
+    pub(crate) fn pdf(&self) -> String {
+        let zone = self.zone.map_or_default(|m| {
+            let sign = if m < 0 { '-' } else { '+' };
+            format!("{sign}{:02}'{:02}'", m.abs() / 60, m.abs() % 60)
+        });
+        format!(
+            "D:{:04}{:02}{:02}{:02}{:02}{:02}{zone}",
+            self.year, self.month, self.day, self.hour, self.minute, self.second
+        )
+    }
+
     fn checked(self) -> Option<Self> {
         let valid = (1..=12).contains(&self.month)
             && (1..=days_in_month(self.year, self.month)).contains(&self.day)
@@ -276,6 +288,9 @@ mod tests {
         let full = parse_pdf("D:20261125120000+01'30'").unwrap();
         assert_eq!(full.zone, Some(90));
         assert_eq!(parse_pdf("D:20261125120000-05'00").unwrap().zone, Some(-300));
+        for text in ["D:20261125120000-05'30'", "D:20261125120000+01'00'"] {
+            assert_eq!(parse_pdf(text).unwrap().pdf(), text);
+        }
         assert_eq!(parse_pdf("20261125120000+01").unwrap().zone, Some(60));
         assert_eq!(parse_pdf("D:20261125120000Z").unwrap().zone, Some(0));
         assert_eq!(parse_pdf("D:20261125120000Z00'00'").unwrap().zone, Some(0));

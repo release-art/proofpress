@@ -129,7 +129,7 @@ impl Profiles<'_> {
     fn data(&self, components: i64) -> Vec<u8> {
         match components {
             1 => srgb_grey(),
-            3 => built(&Profile::new_srgb()),
+            3 => built(Profile::new_srgb()),
             _ => self.cmyk.unwrap_or(SWOP).to_vec(),
         }
     }
@@ -155,8 +155,10 @@ impl Profiles<'_> {
     }
 }
 
-/// A profile as a file, always the same: the date it was made on is left out.
-fn built(profile: &Profile) -> Vec<u8> {
+/// A profile as a file, of the version every level of PDF/A and PDF/X has, and always the same: the date it was made on is
+/// left out.
+fn built(mut profile: Profile) -> Vec<u8> {
+    profile.set_version(2.1);
     let mut data = profile.icc().unwrap_or_default();
     let made_on = data.iter_mut().skip(24);
     made_on
@@ -174,7 +176,7 @@ fn srgb_grey() -> Vec<u8> {
     };
     let curve = ToneCurve::new_parametric(4, &[2.4, 1.0 / 1.055, 0.055 / 1.055, 1.0 / 12.92, 0.040_45]);
     let grey = curve.and_then(|curve| Profile::new_gray(&white, &curve));
-    grey.map_or_default(|grey| built(&grey))
+    grey.map_or_default(built)
 }
 
 fn read(draft: &Draft, stream: &Spot) -> Read {
@@ -942,7 +944,7 @@ mod tests {
 
     #[test]
     fn output_intents_share_one_profile() {
-        let (rgb, grey) = (built(&Profile::new_srgb()), srgb_grey());
+        let (rgb, grey) = (built(Profile::new_srgb()), srgb_grey());
         let with = |intents: &str| {
             let paint = stream("", b"1 g 0 0 9 9 re f");
             let profiles = [
@@ -1044,7 +1046,7 @@ mod tests {
             let resources = format!(
                 "/Shading << /S {shading} >> /XObject << /X 5 0 R >> /ColorSpace << /A [/Separation /Ink /DeviceRGB {TINT}] /P [/Pattern /DeviceRGB] {default} >>"
             );
-            let rgb = built(&Profile::new_srgb());
+            let rgb = built(Profile::new_srgb());
             page(
                 "/S sh /X Do /A cs 1 scn 0 0 9 9 re f",
                 &resources,
@@ -1104,7 +1106,7 @@ mod tests {
 
     #[test]
     fn for_print_cmyk_is_not_guessed() {
-        let mut rgb = built(&Profile::new_srgb());
+        let mut rgb = built(Profile::new_srgb());
         rgb[12..16].copy_from_slice(b"prtr");
         let intent =
             "/OutputIntents [<< /S /GTS_PDFX /OutputConditionIdentifier (Ours) /Info (I) /DestOutputProfile 5 0 R >>]";
